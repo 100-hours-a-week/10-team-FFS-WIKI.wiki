@@ -71,6 +71,9 @@
 
 <br>
 
+[10팀 피그마](https://www.figma.com/design/l6aP6YsZ0jCT6dj1EWlAwH/10%ED%8C%80-%EC%98%B7%EC%9E%A5%EA%B4%80%EB%A6%AC-Figma?node-id=7223-21707&p=f&t=B47N0f5TtSHOK5Zk-0)
+[10팀 피그잼](https://www.figma.com/board/XDtSaCanzTXtaols0kF3Ew/KTB-10%EC%A1%B0-Figjam?node-id=0-1&p=f&t=8loQhFBWcRxxZ4e8-0)
+
 ## 하위 위키 보기
 - [Frontend Wiki 바로가기](#)
 - [Backend Wiki 바로가기](#)
