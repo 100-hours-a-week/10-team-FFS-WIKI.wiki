@@ -39,12 +39,12 @@
 
 | 이름 | 역할 | 주요 업무 |
 |------------------|------|------------|
-| 이름 leo.park | 인공지능 | - |
-| 이름 kiel.lee | 인공지능 | - |
-| 이름 ray.kim | 풀스택 | - |
-| 이름 robin.choi | 풀스택 | - |
-| 이름 freddie.yoon | 클라우드 | - |
-| 이름 ann.lee | 클라우드 | - |
+| leo.park | 인공지능 | - |
+| kiel.lee | 인공지능 | - |
+| ray.kim | 풀스택 | - |
+| robin.choi | 풀스택 | - |
+| freddie.yoon | 클라우드 | - |
+| ann.lee | 클라우드 | - |
 
 <br>
 
