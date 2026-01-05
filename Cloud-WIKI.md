@@ -498,8 +498,3 @@ tail -f /var/log/nginx/access.log
 tail -f /var/log/nginx/error.log
 ```
 
----
-
-**문서 종료**
-
-이 문서는 출시 후 3개월마다 검토하고, Blue-Green 또는 CI/CD 전환 시 갱신합니다.
