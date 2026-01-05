@@ -55,6 +55,7 @@
 # 2. 시스템 구성
 
 ### 2.1 인프라 아키텍처
+<img width="946" height="724" alt="image" src="https://github.com/user-attachments/assets/ce00e4ee-4129-4ce0-a273-5f14a5ebafe7" />
 
 #### AWS 인프라 구성
 
