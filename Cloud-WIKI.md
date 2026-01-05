@@ -97,7 +97,7 @@
 
 ```bash
 # EC2 접속
-ssh -i ~/.ssh/fashion-prod-key.pem ubuntu@13.125.xxx.xxx
+ssh -i ~/.ssh/klosetlab-prod-key.pem ubuntu@13.125.xxx.xxx
 
 # Nginx 점검 페이지 활성화
 sudo ln -sf /etc/nginx/sites-available/maintenance /etc/nginx/sites-enabled/default
