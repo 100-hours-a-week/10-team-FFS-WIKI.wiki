@@ -3,10 +3,9 @@
 
 ---
 
+# 1. 왜 Big Bang 수작업 배포를 선택했는가?
 
-## 1. 왜 Big Bang 수작업 배포를 선택했는가?
-
-### 1.1 Big Bang 배포의 정의
+## 1.1 Big Bang 배포의 정의
 
 **Big Bang 배포**는 모든 시스템 컴포넌트를 동시에 중단하고, 새로운 버전으로 일괄 교체한 후 전체 시스템을 재시작하는 배포 방식입니다.
 
@@ -26,7 +25,7 @@
 
 **수작업 배포**는 자동화 도구 없이 SSH로 서버에 접속하여 모든 배포 과정을 사람이 직접 수행하는 방식입니다.
 
-### 1.2 선택 이유
+## 1.2 선택 이유
 
 **1. 초기 개발 속도 우선**
 - CI/CD 파이프라인 구축 시간: 2~3주 소요
@@ -48,7 +47,7 @@
 - 배포 자동화 스크립트 작성 시간 절약
 - 학습 곡선 낮음
 
-## 2. 빅뱅 배포로 인한 문제점 (정량적 분석)
+# 2. 빅뱅 배포로 인한 문제점 (정량적 분석)
 
 **1. 서비스 중단 (Downtime)**
 - **배포당 다운타임**: 35분
@@ -87,9 +86,9 @@
 
 ---
 
-## 3. 시스템 구성
+# 3. 시스템 구성
 
-### 3.1 인프라 아키텍처
+## 3.1 인프라 아키텍처
 <img width="946" height="724" alt="image" src="https://github.com/user-attachments/assets/ce00e4ee-4129-4ce0-a273-5f14a5ebafe7" />
 
 **AWS 인프라 구성**
@@ -100,10 +99,9 @@
 |--------|----------|------|
 | EC2 | t3.medium (2 vCPU, 4GB RAM) | 애플리케이션 서버 |
 | EIP | Elastic IP | 고정 IP 주소 |
-| Route 53 | DNS | fashion-ai.com |
+| Route 53 | DNS | klosetlab.com |
 | ACM | SSL 인증서 | HTTPS 암호화 |
 | S3 | Standard | 이미지 저장소 |
-
 
 # 4. 배포 절차
 
@@ -128,6 +126,7 @@
 ---
 
 ## 4.2 배포 실행 
+
 ### 4.2.1 점검 모드 전환
 
 **목적**: 사용자에게 점검 중임을 알리고 배포 작업 시작
@@ -183,7 +182,7 @@ sudo cp -r /var/www/html /var/www/html.backup.$(date +%Y%m%d%H%M%S)
 
 ```bash
 # 로컬 PC에서
-cd ~/fashion-frontend
+cd ~/klosetlab-frontend
 rsync -avz --progress \
   -e "ssh -i ~/.ssh/klosetlab-prod-key.pem" \
   ./dist/ \
@@ -310,8 +309,8 @@ ls -lh build/libs/
 ```bash
 # 서버에서
 ssh -i ~/.ssh/klosetlab-prod-key.pem ubuntu@13.125.xxx.xxx
-sudo cp /opt/klosetlab-app/fashion-app.jar \
-  /opt/fashion-app/klosetlab-app.jar.backup.$(date +%Y%m%d%H%M%S)
+sudo cp /opt/klosetlab-app/klosetlab-app.jar \
+  /opt/klosetlab-app/klosetlab-app.jar.backup.$(date +%Y%m%d%H%M%S)
 ```
 
 **Step 3: JAR 전송**
@@ -410,10 +409,10 @@ sudo systemctl reload nginx
 ```
 
 **브라우저 확인**:
-1. https://fashion-ai.com 접속
-2. 메인 페이지 정상 로딩 확인
-3. 로그인 기능 테스트
-4. 옷장 페이지 확인
+**1.** https://klosetlab.com 접속
+**2.** 메인 페이지 정상 로딩 확인
+**3.** 로그인 기능 테스트
+**4.** 옷장 페이지 확인
 
 ✅ **체크포인트**: 서비스 정상 동작
 
@@ -433,46 +432,45 @@ Slack #dev-general:
 
 ---
 
-## 4. 개선 계획
+# 5. 개선 계획
 
-**Phase 1: 배포 안정화**
+## 5.1 Phase 1: 배포 안정화
 
-목표: 인적 오류 20% → 10%, 롤백 시간 20분 → 10분
-실행 항목:
+**목표**: 인적 오류 20% → 10%, 롤백 시간 20분 → 10분
 
-배포 전 자동 검증 스크립트 작성 (환경변수, DB연결, 디스크 확인)
-배포 체크리스트 문서화 및 의무화
-원클릭 롤백 스크립트 구축
-배포 전 백업 자동화
+**실행 항목**:
+**1.** 배포 전 자동 검증 스크립트 작성 (환경변수, DB연결, 디스크 확인)
+**2.** 배포 체크리스트 문서화 및 의무화
+**3.** 원클릭 롤백 스크립트 구축
+**4.** 배포 전 백업 자동화
 
-**Phase 2: Blue-Green 배포 전환**
+## 5.2 Phase 2: Blue-Green 배포 전환
 
-목표: 다운타임 35분 → 0분, 배포 시간 40분 → 25분
-실행 항목:
+**목표**: 다운타임 35분 → 0분, 배포 시간 40분 → 25분
 
-EC2 인스턴스 1대 추가 (Green 환경)
-ALB(Application Load Balancer) 구성
-Blue/Green 간 트래픽 전환 자동화
-카나리 배포 옵션 추가 (10% → 50% → 100%)
+**실행 항목**:
+**1.** EC2 인스턴스 1대 추가 (Green 환경)
+**2.** ALB(Application Load Balancer) 구성
+**3.** Blue/Green 간 트래픽 전환 자동화
+**4.** 카나리 배포 옵션 추가 (10% → 50% → 100%)
 
+## 5.3 Phase 3: CI/CD 파이프라인
 
-**Phase 3: CI/CD 파이프라인**
+**목표**: 인적 오류율 <2%, 배포 시간 5~10분, 자동 롤백
 
-목표: 인적 오류율 <2%, 배포 시간 5~10분, 자동 롤백
-실행 항목:
+**실행 항목**:
+**1.** GitHub Actions 워크플로우 구축
+**2.** 자동 테스트 (Unit/Integration) 실행
+**3.** 자동 배포 트리거 (main 브랜치 머지 시)
+**4.** Slack 알림 연동
 
-GitHub Actions 워크플로우 구축
-자동 테스트 (Unit/Integration) 실행
-자동 배포 트리거 (main 브랜치 머지 시)
-Slack 알림 연동
+## 5.4 Phase 4: 고도화 (지속적)
 
-
-**Phase 4: 고도화 (지속적)**
-
-모니터링/알림 강화 (Prometheus, Grafana)
-DB 마이그레이션 무중단 전략 (Expand-Contract 패턴)
-배포 권한 확대 (전체 개발자 → Self-Service)
-멀티 리전 배포 검토
+**실행 항목**:
+**1.** 모니터링/알림 강화 (Prometheus, Grafana)
+**2.** DB 마이그레이션 무중단 전략 (Expand-Contract 패턴)
+**3.** 배포 권한 확대 (전체 개발자 → Self-Service)
+**4.** 멀티 리전 배포 검토
 
 ---
 
@@ -483,12 +481,12 @@ DB 마이그레이션 무중단 전략 (Expand-Contract 패턴)
 **서비스 관리**:
 ```bash
 # FastAPI
-sudo systemctl start/stop/restart/status fashion-api.service
-sudo journalctl -u fashion-api.service -f
+sudo systemctl start/stop/restart/status klosetlab-api.service
+sudo journalctl -u klosetlab-api.service -f
 
 # Spring Boot
-sudo systemctl start/stop/restart/status fashion-app.service
-sudo journalctl -u fashion-app.service -f
+sudo systemctl start/stop/restart/status klosetlab-app.service
+sudo journalctl -u klosetlab-app.service -f
 
 # Nginx
 sudo systemctl reload/restart nginx
@@ -504,13 +502,12 @@ curl http://localhost:8080/actuator/health
 **로그 확인**:
 ```bash
 # FastAPI
-tail -f /opt/fashion-api/logs/app.log
+tail -f /opt/klosetlab-api/logs/app.log
 
 # Spring Boot
-tail -f /opt/fashion-app/logs/application.log
+tail -f /opt/klosetlab-app/logs/application.log
 
 # Nginx
 tail -f /var/log/nginx/access.log
 tail -f /var/log/nginx/error.log
 ```
-
