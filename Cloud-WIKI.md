@@ -115,7 +115,7 @@ sudo systemctl reload nginx
 
 ### 3.2.2 React 배포
 
-**Step 1: 로컬 빌드 **
+**Step 1: 로컬 빌드**
 
 ```bash
 # 로컬 PC에서
@@ -268,7 +268,7 @@ ls -lh build/libs/
 
 ✅ **체크포인트**: JAR 파일 생성 확인
 
-**Step 2: JAR 백업 (1분)**
+**Step 2: JAR 백업**
 
 ```bash
 # 서버에서
@@ -289,7 +289,7 @@ scp -i ~/.ssh/klosetlab-prod-key.pem \
 
 ✅ **체크포인트**: 100% 전송 완료
 
-**Step 4: JAR 교체 및 재시작 (2분)**
+**Step 4: JAR 교체 및 재시작**
 
 ```bash
 # 서버에서
