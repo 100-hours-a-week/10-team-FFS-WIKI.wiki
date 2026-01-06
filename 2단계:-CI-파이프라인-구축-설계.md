@@ -100,6 +100,7 @@
 
 > 📌 CI 파이프라인 다이어그램
 <img width="121" height="649" alt="image (2)" src="https://github.com/user-attachments/assets/62538366-f921-4b47-a900-79802c7ee49c" />
+
 ---
 
 ### 5. CI 설정 및 실행 명세
@@ -121,7 +122,7 @@ jobs:
 
     # 실행 환경 및 의존성 설정 (MySQL)
     services:
-	    mysql:
+      mysql:
         image: mysql:8.0
         env:
           MYSQL_ROOT_PASSWORD: root
@@ -182,4 +183,123 @@ jobs:
         with:
           name: backend-jar
           path: build/libs/*.jar
+```
 
+#### Frontend CI (GitHub Actions)
+
+```yaml
+name: Frontend CI
+
+on:
+  push:
+    branches: [ dev ]
+  pull_request:
+    branches: [ main ]
+
+jobs:
+  frontend-ci:
+    runs-on: ubuntu-latest
+
+    steps:
+      # CI 트리거 감지 → 자동 실행
+
+      # 소스 코드 체크아웃
+      - name: Checkout source code
+        uses: actions/checkout@v4
+
+      # 실행 환경 및 의존성 설정
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci
+
+      # 빌드 검증
+      - name: Build
+        run: npm run build
+
+      # 테스트 실행 (있는 경우)
+      - name: Run tests
+        run: npm test -- --watch=false
+
+      # 산출물 저장 (Artifact)
+      - name: Upload build artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: frontend-build
+          path: build/
+```
+
+- 성공 / 실패 기준
+
+#### CI 통과 조건
+- **Backend job**
+  - MySQL 준비 완료
+  - Gradle build 성공
+  - 테스트 성공
+  - Artifact 업로드 성공
+- **Frontend job**
+  - `npm ci` 성공
+  - Build 성공
+  - 테스트 성공
+  - Artifact 업로드 성공
+
+#### CI 실패 조건
+- 어느 step이든 **exit code가 0이 아닐 경우 실패**
+- 주요 실패 포인트
+  - MySQL health check 실패
+  - Gradle build / test 실패
+  - `npm ci` 실패
+  - React build 실패
+  - 테스트 실패
+
+---
+
+### 6. 현재 단계에서의 한계와 고려 사항
+
+- 본 CI 파이프라인은 MVP 이후 기능 확장이 시작되는 시점에 맞춰  
+  **코드 통합 안정성 확보와 개발 속도의 균형**을 목표로 설계되었다.
+
+- 현재 CI 설계의 한계
+
+| 구분 | 내용 | 고려 사항 |
+| --- | --- | --- |
+| 테스트 범위 | 단위 테스트 중심 | 통합/성능 테스트 제외 |
+| 실행 시간 | CI 속도 우선 | 피드백 지연 방지 |
+| 배포 자동화 | CD 미포함 | 수동 배포 유지 |
+
+- **단위 테스트 중심 구성**
+  - 통합 테스트나 성능 테스트를 포함할 경우 검증 범위는 확장될 수 있다.
+  - 그러나 CI 실행 시간이 증가하여 개발 피드백 속도가 저하될 수 있으므로,
+  - 현 단계에서는 해당 테스트들을 제외하였다.
+
+- **배포 자동화(CD) 미포함**
+  - 현재 CI는 코드 검증 단계에 집중하고 있다.
+  - 배포는 수동으로 진행하여 배포 과정에 대한 제어권을 유지하고,
+  - CI 안정성을 우선적으로 확보하는 것을 목표로 하였다.
+
+---
+
+### 7. CI 도입 효과 및 향후 개선
+
+#### 도입 효과 요약
+- 모든 코드 변경 사항이 동일한 빌드 및 테스트 과정을 거치도록 하여  
+  통합 단계에서의 오류를 사전에 방지할 수 있었다.
+- 자동화된 검증 환경을 통해 개발자는 기능 개발에 집중할 수 있었으며,  
+  PR 단위의 안정성 검증으로 협업 신뢰도가 향상되었다.
+- 잦은 배포와 기능 확장 상황에서도 안정적인 코드베이스를 유지할 수 있는  
+  기반을 마련하였다.
+
+#### 향후 확장 방향
+
+| 구분 | 개선 방향 | 기대 효과 |
+| --- | --- | --- |
+| **CD 파이프라인 연계** | CI 통과 산출물 기반 자동 배포 | 배포 안정성 및 속도 개선 |
+| **테스트 범위 확장** | 통합 테스트, API 테스트 단계적 추가 | 검증 수준 강화 |
+| **모니터링 및 알림 고도화** | 빌드 결과 실시간 알림 및 후속 작업 자동화 | 운영 효율 및 장애 대응 개선 |
+
+- 향후 CI 파이프라인은 배포, 테스트, 모니터링과 유기적으로 연계되어  
+  개발·운영 전반의 자동화를 강화하는 방향으로 확장될 수 있다.
