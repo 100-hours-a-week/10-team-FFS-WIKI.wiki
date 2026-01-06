@@ -135,8 +135,6 @@ GPU: NVIDIA T4 (16GB VRAM)
 리전: asia-northeast3 (Seoul)
 ```
 
----
-
 **선택 이유**
 
 | 이유 | 설명 |
