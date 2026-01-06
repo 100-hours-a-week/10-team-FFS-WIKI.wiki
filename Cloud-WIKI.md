@@ -166,9 +166,9 @@ deploy/
 **환경 설정:**
 ```bash
 # 모든 스크립트에서 공통으로 사용하는 변수
-VERSION="v1.2.0"                              # 배포 버전
-SERVER="ubuntu@13.125.xxx.xxx"                # EC2 서버 주소
-SSH_KEY="~/.ssh/klosetlab-prod-key.pem"       # SSH 키 경로
+VERSION="v1.2.0"
+SERVER="ubuntu@13.125.xxx.xxx"
+SSH_KEY="~/.ssh/klosetlab-prod-key.pem"
 ```
 
 ---
@@ -176,115 +176,52 @@ SSH_KEY="~/.ssh/klosetlab-prod-key.pem"       # SSH 키 경로
 ## 4.3 배포 실행
 
 ### 4.3.1 메인 배포 스크립트 (master.sh)
-
-**전체 배포를 조율하는 마스터 스크립트:**
 ```bash
 #!/bin/bash
-# 빅뱅 배포 마스터 스크립트
+set -e
 
-set -e  # 에러 시 즉시 중단
-
-echo "========================================="
-echo "   빅뱅 배포 시작: v1.2.0"
-echo "========================================="
-echo ""
-
-# 배포 정보
 VERSION="v1.2.0"
 SERVER="ubuntu@13.125.xxx.xxx"
 SSH_KEY="~/.ssh/klosetlab-prod-key.pem"
 
-# 1. 점검 모드 전환
-echo "[1/6] 점검 모드 전환 중..."
-ssh -i $SSH_KEY $SERVER 'sudo ln -sf /etc/nginx/sites-available/maintenance /etc/nginx/sites-enabled/default && sudo systemctl reload nginx'
-echo "✅ 서비스 중단 완료"
-echo ""
+# 점검 모드 전환
+ssh -i $SSH_KEY $SERVER \
+    'sudo ln -sf /etc/nginx/sites-available/maintenance /etc/nginx/sites-enabled/default && \
+     sudo systemctl reload nginx'
 
-# 2. React 빌드 및 배포
-echo "[2/6] React 배포 중..."
+# React 배포
 ./deploy_react.sh $VERSION
-echo "✅ React 배포 완료"
-echo ""
 
-# 3. FastAPI 배포
-echo "[3/6] FastAPI 배포 중..."
+# FastAPI 배포
 ./deploy_fastapi.sh $VERSION
-echo "✅ FastAPI 배포 완료"
-echo ""
 
-# 4. Spring Boot 배포
-echo "[4/6] Spring Boot 배포 중..."
+# Spring Boot 배포
 ./deploy_spring.sh $VERSION
-echo "✅ Spring Boot 배포 완료"
-echo ""
 
-# 5. 배포 검증
-echo "[5/6] 배포 검증 중..."
+# 배포 검증
 ./verify_deployment.sh
-echo "✅ 검증 완료"
-echo ""
 
-# 6. 서비스 재개
-echo "[6/6] 서비스 재개 중..."
-ssh -i $SSH_KEY $SERVER 'sudo ln -sf /etc/nginx/sites-available/production /etc/nginx/sites-enabled/default && sudo systemctl reload nginx'
-echo "✅ 서비스 재개 완료"
-echo ""
-
-echo "========================================="
-echo "   배포 완료!"
-echo "   버전: $VERSION"
-echo "   시간: $(date '+%Y-%m-%d %H:%M:%S')"
-echo "========================================="
+# 서비스 재개
+ssh -i $SSH_KEY $SERVER \
+    'sudo ln -sf /etc/nginx/sites-available/production /etc/nginx/sites-enabled/default && \
+     sudo systemctl reload nginx'
 ```
 
 **실행 방법:**
 ```bash
-# 1. 스크립트에 실행 권한 부여 (최초 1회)
+# 스크립트에 실행 권한 부여 (최초 1회)
 chmod +x *.sh
 
-# 2. 배포 실행
+# 배포 실행
 ./master.sh
-```
-
-**실행 결과 예시:**
-```
-=========================================
-   빅뱅 배포 시작: v1.2.0
-=========================================
-
-[1/6] 점검 모드 전환 중...
-✅ 서비스 중단 완료
-
-[2/6] React 배포 중...
-✅ React 배포 완료
-
-[3/6] FastAPI 배포 중...
-✅ FastAPI 배포 완료
-
-[4/6] Spring Boot 배포 중...
-✅ Spring Boot 배포 완료
-
-[5/6] 배포 검증 중...
-✅ 검증 완료
-
-[6/6] 서비스 재개 중...
-✅ 서비스 재개 완료
-
-=========================================
-   배포 완료!
-   버전: v1.2.0
-   시간: 2026-01-05 22:31:00
-=========================================
 ```
 
 ---
 
 ### 4.3.2 React 배포 (deploy_react.sh)
-
-**프론트엔드 빌드 및 배포:**
 ```bash
 #!/bin/bash
-# React 배포 스크립트
+set -e
 
 VERSION=$1
 SERVER="ubuntu@13.125.xxx.xxx"
@@ -297,27 +234,22 @@ git fetch --all
 git checkout $VERSION
 
 # 의존성 설치 및 빌드
-npm ci                    # package-lock.json 기반 의존성 설치
-npm run build             # 프로덕션 빌드
+npm ci
+npm run build
 
 # 빌드 결과 확인
-if [ ! -f "dist/index.html" ]; then
-    echo "❌ 빌드 실패"
-    exit 1
-fi
+[ -f "dist/index.html" ] || exit 1
 
 # 서버에 배포
 rsync -avz --delete \
     -e "ssh -i $SSH_KEY" \
     ./dist/ \
     $SERVER:/var/www/html/
-
-echo "✅ React 배포 완료"
 ```
 
 **주요 단계:**
 1. Git에서 배포 버전 체크아웃
-2. `npm ci`로 의존성 설치 (npm install보다 안정적)
+2. `npm ci`로 의존성 설치
 3. `npm run build`로 프로덕션 빌드
 4. `rsync`로 서버에 파일 전송
 
@@ -326,21 +258,16 @@ echo "✅ React 배포 완료"
 ---
 
 ### 4.3.3 FastAPI 배포 (deploy_fastapi.sh)
-
-**AI 추천 API 서버 배포:**
 ```bash
 #!/bin/bash
-# FastAPI 배포 스크립트
+set -e
 
 VERSION=$1
 SERVER="ubuntu@13.125.xxx.xxx"
 SSH_KEY="~/.ssh/klosetlab-prod-key.pem"
 
-echo "FastAPI 배포 시작..."
-
 ssh -i $SSH_KEY $SERVER << EOF
     set -e
-    
     cd /opt/klosetlab-api
     
     # 코드 업데이트
@@ -356,14 +283,10 @@ ssh -i $SSH_KEY $SERVER << EOF
     
     # 서비스 재시작
     sudo systemctl restart klosetlab-api.service
-    
-    # 서비스 시작 대기
     sleep 5
     
     # 헬스체크
-    curl -f http://localhost:8000/health || exit 1
-    
-    echo "✅ FastAPI 정상 동작"
+    curl -f http://localhost:8000/health
 EOF
 ```
 
@@ -380,11 +303,9 @@ EOF
 ---
 
 ### 4.3.4 Spring Boot 배포 (deploy_spring.sh)
-
-**백엔드 API 서버 배포:**
 ```bash
 #!/bin/bash
-# Spring Boot 배포 스크립트
+set -e
 
 VERSION=$1
 SERVER="ubuntu@13.125.xxx.xxx"
@@ -399,10 +320,7 @@ git checkout $VERSION
 
 # JAR 파일 확인
 JAR_FILE="build/libs/klosetlab-app-${VERSION}.jar"
-if [ ! -f "$JAR_FILE" ]; then
-    echo "❌ JAR 파일 없음"
-    exit 1
-fi
+[ -f "$JAR_FILE" ] || exit 1
 
 # 서버에 전송
 scp -i $SSH_KEY $JAR_FILE $SERVER:/tmp/app.jar
@@ -416,14 +334,10 @@ ssh -i $SSH_KEY $SERVER << EOF
     
     # 서비스 재시작
     sudo systemctl restart klosetlab-app.service
-    
-    # 서비스 시작 대기
     sleep 10
     
     # 헬스체크
-    curl -f http://localhost:8080/actuator/health || exit 1
-    
-    echo "✅ Spring Boot 정상 동작"
+    curl -f http://localhost:8080/actuator/health
 EOF
 ```
 
@@ -442,64 +356,25 @@ EOF
 ---
 
 ### 4.3.5 배포 검증 (verify_deployment.sh)
-
-**전체 시스템 정상 동작 확인:**
 ```bash
 #!/bin/bash
-# 배포 검증 스크립트
+set -e
 
 SERVER="ubuntu@13.125.xxx.xxx"
 SSH_KEY="~/.ssh/klosetlab-prod-key.pem"
 
-echo "배포 검증 시작..."
-
 ssh -i $SSH_KEY $SERVER << 'EOF'
-    FAILED=0
+    # FastAPI 헬스체크
+    curl -sf http://localhost:8000/health > /dev/null
     
-    # 1. FastAPI 헬스체크
-    echo -n "  FastAPI: "
-    if curl -sf http://localhost:8000/health > /dev/null; then
-        echo "✅"
-    else
-        echo "❌"
-        FAILED=1
-    fi
+    # Spring Boot 헬스체크
+    curl -sf http://localhost:8080/actuator/health > /dev/null
     
-    # 2. Spring Boot 헬스체크
-    echo -n "  Spring Boot: "
-    if curl -sf http://localhost:8080/actuator/health > /dev/null; then
-        echo "✅"
-    else
-        echo "❌"
-        FAILED=1
-    fi
+    # React 정적 파일
+    curl -sf http://localhost > /dev/null
     
-    # 3. React 정적 파일
-    echo -n "  React: "
-    if curl -sf http://localhost > /dev/null; then
-        echo "✅"
-    else
-        echo "❌"
-        FAILED=1
-    fi
-    
-    # 4. DB 연결
-    echo -n "  Database: "
-    if curl -sf http://localhost:8000/health/db > /dev/null; then
-        echo "✅"
-    else
-        echo "❌"
-        FAILED=1
-    fi
-    
-    if [ $FAILED -eq 1 ]; then
-        echo ""
-        echo "❌ 검증 실패!"
-        exit 1
-    fi
-    
-    echo ""
-    echo "✅ 모든 검증 통과"
+    # DB 연결
+    curl -sf http://localhost:8000/health/db > /dev/null
 EOF
 ```
 
@@ -509,17 +384,6 @@ EOF
 - React 정적 파일 서빙
 - 데이터베이스 연결 상태
 
-**실행 결과 예시:**
-```
-배포 검증 시작...
-  FastAPI: ✅
-  Spring Boot: ✅
-  React: ✅
-  Database: ✅
-
-✅ 모든 검증 통과
-```
-
 **소요 시간**: 약 3분
 
 ---
@@ -527,13 +391,11 @@ EOF
 ## 4.4 롤백 절차
 
 ### 4.4.1 롤백 스크립트 (rollback.sh)
-
-**문제 발생 시 이전 버전으로 복구:**
 ```bash
 #!/bin/bash
-# 긴급 롤백 스크립트
+set -e
 
-PREVIOUS_VERSION=$1  # 예: v1.1.0
+PREVIOUS_VERSION=$1
 SERVER="ubuntu@13.125.xxx.xxx"
 SSH_KEY="~/.ssh/klosetlab-prod-key.pem"
 
@@ -543,35 +405,23 @@ if [ -z "$PREVIOUS_VERSION" ]; then
     exit 1
 fi
 
-echo "========================================="
-echo "   롤백 시작: $PREVIOUS_VERSION"
-echo "========================================="
-
 # 점검 모드 전환
-echo "서비스 중단 중..."
-ssh -i $SSH_KEY $SERVER 'sudo ln -sf /etc/nginx/sites-available/maintenance /etc/nginx/sites-enabled/default && sudo systemctl reload nginx'
+ssh -i $SSH_KEY $SERVER \
+    'sudo ln -sf /etc/nginx/sites-available/maintenance /etc/nginx/sites-enabled/default && \
+     sudo systemctl reload nginx'
 
 # 각 서비스 롤백 (역순)
-echo "Spring Boot 롤백 중..."
 ./deploy_spring.sh $PREVIOUS_VERSION
-
-echo "FastAPI 롤백 중..."
 ./deploy_fastapi.sh $PREVIOUS_VERSION
-
-echo "React 롤백 중..."
 ./deploy_react.sh $PREVIOUS_VERSION
 
 # 검증
-echo "검증 중..."
 ./verify_deployment.sh
 
 # 서비스 재개
-echo "서비스 재개 중..."
-ssh -i $SSH_KEY $SERVER 'sudo ln -sf /etc/nginx/sites-available/production /etc/nginx/sites-enabled/default && sudo systemctl reload nginx'
-
-echo "========================================="
-echo "   롤백 완료: $PREVIOUS_VERSION"
-echo "========================================="
+ssh -i $SSH_KEY $SERVER \
+    'sudo ln -sf /etc/nginx/sites-available/production /etc/nginx/sites-enabled/default && \
+     sudo systemctl reload nginx'
 ```
 
 **사용 방법:**
@@ -600,8 +450,7 @@ source venv/bin/activate
 alembic downgrade -1  # 한 단계 이전으로
 
 # Spring Boot (Flyway)
-# Flyway는 수동 롤백이 어려움
-# 백업 복원 필요:
+# Flyway는 수동 롤백이 어려움, 백업 복원 필요
 mysql -u root klosetlab_db < /backups/backup_20260105_220000.sql
 ```
 
@@ -661,50 +510,6 @@ mysql -u root klosetlab_db < /backups/backup_20260105_220000.sql
 - DB 백업 자동화
 - 더 상세한 헬스체크
 - 배포 로그 기록
-
----
-
-# 5. 개선 계획
-
-## 5.1 Phase 1: 배포 안정화
-
-**목표**: 인적 오류 20% → 10%, 롤백 시간 20분 → 10분
-
-**실행 항목**:
-**1.** 배포 전 자동 검증 스크립트 작성 (환경변수, DB연결, 디스크 확인)
-**2.** 배포 체크리스트 문서화 및 의무화
-**3.** 원클릭 롤백 스크립트 구축
-**4.** 배포 전 백업 자동화
-
-## 5.2 Phase 2: Blue-Green 배포 전환
-
-**목표**: 다운타임 35분 → 0분, 배포 시간 40분 → 25분
-
-**실행 항목**:
-**1.** EC2 인스턴스 1대 추가 (Green 환경)
-**2.** ALB(Application Load Balancer) 구성
-**3.** Blue/Green 간 트래픽 전환 자동화
-**4.** 카나리 배포 옵션 추가 (10% → 50% → 100%)
-
-## 5.3 Phase 3: CI/CD 파이프라인
-
-**목표**: 인적 오류율 <2%, 배포 시간 5~10분, 자동 롤백
-
-**실행 항목**:
-**1.** GitHub Actions 워크플로우 구축
-**2.** 자동 테스트 (Unit/Integration) 실행
-**3.** 자동 배포 트리거 (main 브랜치 머지 시)
-**4.** Slack 알림 연동
-
-## 5.4 Phase 4: 고도화 (지속적)
-
-**실행 항목**:
-**1.** 모니터링/알림 강화 (Prometheus, Grafana)
-**2.** DB 마이그레이션 무중단 전략 (Expand-Contract 패턴)
-**3.** 배포 권한 확대 (전체 개발자 → Self-Service)
-**4.** 멀티 리전 배포 검토
-
----
 
 # 부록
 
