@@ -104,20 +104,17 @@
 **주요 리소스**:
 
 1. 네트워크 아키텍처
-
 VPC (Virtual Private Cloud): 격리된 가상 네트워크 환경 구성
 Public Subnet: 인터넷과 직접 통신 가능한 서브넷에 애플리케이션 배포
 Internet Gateway: 외부 인터넷 트래픽을 VPC로 라우팅
 Route 53: DNS 서비스를 통한 도메인 관리 및 라우팅
 
 2. 보안 구성
-
 IAM (Identity & Access Management): AWS 리소스에 대한 접근 권한 관리
 Certificate Manager (ACM): SSL/TLS 인증서 관리로 HTTPS 통신 보안 확보
 
 3. 애플리케이션 구조
 EC2 인스턴스 내부 구성:
-
 Nginx: 리버스 프록시 및 로드 밸런서 역할
 React: 프론트엔드 웹 애플리케이션
 Spring: 백엔드 비즈니스 로직 처리
@@ -125,10 +122,8 @@ FastAPI: 고성능 API 서비스
 MySQL: 관계형 데이터베이스
 
 4. 스토리지
-
 S3 (Simple Storage Service): 정적 파일 및 백업 데이터 저장
 
-# 4. 배포 절차
 
 # 4. 배포 절차
 
