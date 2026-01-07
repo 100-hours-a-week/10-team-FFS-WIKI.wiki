@@ -146,11 +146,11 @@ GPU: NVIDIA T4 (16GB VRAM)
 
 **어떤 인스턴스를 선택할 지 고르는 방법**
 
-**vCPU 기준으로 생각**
+**v1. CPU 기준으로 생각**
 - vCPU : 1초에 1CPU 만큼 일할 수 있다 → 초당 필요한 CPU 계산
 - 예시) 20% → 0.4vCPU 사용 가능
 
-**Memory 생각**
+**2. Memory 생각**
 - RAM = ( B + M * C ) * k
 - (앱 기본 메모리 + 사용자 1명 당 메모리 * 동시 요청 수(사용자 수) ) * 여유 버퍼 (1.3~1.5)
 
@@ -212,7 +212,8 @@ C : 10
 
 **MySQL buffer size는 어떻게 할까?***
 - 전용 서버에서는 서버 용량의 약 70% 설정
-- 공유 서버에서는 서버 용량의 약 30% 설정 
+- 공유 서버에서는 서버 용량의 약 30% 설정 (불확실)
+https://dev.mysql.com/doc/refman/8.4/en/innodb-parameters.html#sysvar_innodb_buffer_pool_size
 
 **결론**
 - 메모리 기준으로 생각하자
