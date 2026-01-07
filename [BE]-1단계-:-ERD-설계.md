@@ -6,7 +6,6 @@
 링크 : https://www.erdcloud.com/d/W7FTPYK3Y85ckBu5A
 <img width="5270" height="550" alt="KTB_10_옷장관리 (4)" src="https://github.com/user-attachments/assets/c2701784-f975-431e-ba71-3c2677e81f07" />
 <br><br>
-<br>
 
 ### 테이블 정의서
 링크 : https://www.notion.so/2e1e5eff95288065858ffcc2b1da3014?source=copy_link
