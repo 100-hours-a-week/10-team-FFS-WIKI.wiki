@@ -1,4 +1,4 @@
-# 프로젝트 이름 Backend Wiki
+# KlosetLab Backend Wiki
 a
 ### [서비스 바로가기](여기에_서비스_URL_삽입)
 [Backend Repository](여기에_백엔드_레포_URL_삽입)
@@ -118,7 +118,9 @@ deploy |
 <br />
 
 ## ERD
-> ERD 이미지 또는 링크 삽입
+> 링크 : https://www.erdcloud.com/d/W7FTPYK3Y85ckBu5A
+<img width="5270" height="550" alt="KTB_10_옷장관리 (4)" src="https://github.com/user-attachments/assets/c2701784-f975-431e-ba71-3c2677e81f07" />
+<br><br>
 
 <br />
 
