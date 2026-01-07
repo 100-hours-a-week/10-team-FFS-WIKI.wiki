@@ -146,7 +146,7 @@ GPU: NVIDIA T4 (16GB VRAM)
 
 **어떤 인스턴스를 선택할 지 고르는 방법**
 
-** AWS T3 인스턴스 **
+**AWS T3 인스턴스**
 <img width="526" height="234" alt="image" src="https://github.com/user-attachments/assets/adcc5ac7-340a-4f99-9472-8a7f3fdaf704" />
 
 
