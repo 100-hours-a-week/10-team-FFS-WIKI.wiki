@@ -7,6 +7,9 @@
 <br><br>
 <br>
 
+### 테이블 정의서
+링크 : https://jelly-kiss-ca4.notion.site/2e1e5eff95288065858ffcc2b1da3014?source=copy_link
+
 ### 고민한 지점들과 결정사항 문서
 설계 과정에서 고민했던 부분들과 결정을 문서화 했습니다.
 <br>
