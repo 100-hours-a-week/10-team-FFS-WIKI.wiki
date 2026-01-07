@@ -146,6 +146,10 @@ GPU: NVIDIA T4 (16GB VRAM)
 
 **어떤 인스턴스를 선택할 지 고르는 방법**
 
+** AWS T3 인스턴스 **
+<img width="526" height="234" alt="image" src="https://github.com/user-attachments/assets/adcc5ac7-340a-4f99-9472-8a7f3fdaf704" />
+
+
 **v1. CPU 기준으로 생각**
 - vCPU : 1초에 1CPU 만큼 일할 수 있다 → 초당 필요한 CPU 계산
 - 예시) 20% → 0.4vCPU 사용 가능
@@ -154,7 +158,6 @@ GPU: NVIDIA T4 (16GB VRAM)
 - RAM = ( B + M * C ) * k
 - (앱 기본 메모리 + 사용자 1명 당 메모리 * 동시 요청 수(사용자 수) ) * 여유 버퍼 (1.3~1.5)
 
-**DAU 기준으로 RPS(초당 완료된 요청 수), C (동시 접속자 수)**
 
 **DAU 50 기준으로 계산해보기**
 
@@ -168,6 +171,7 @@ GPU: NVIDIA T4 (16GB VRAM)
 - 50명 중 피크 시간대에 40%가 들어오고 그 중 50%가 동시에 접속한다면?
 - 50 * 0.4 * 0.5
 - 10명
+
 
 **목표 DAU 50**
 
@@ -218,7 +222,6 @@ https://dev.mysql.com/doc/refman/8.4/en/innodb-parameters.html#sysvar_innodb_buf
 **결론**
 - 메모리 기준으로 생각하자
 - springboot의 heap 메모리를 어떻게 설정할 것인가 → 동시 접속자 수 결정
-
 
 
 # 4. 배포 절차
