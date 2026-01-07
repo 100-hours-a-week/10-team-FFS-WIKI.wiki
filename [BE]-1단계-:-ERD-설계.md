@@ -1,5 +1,6 @@
 ## 10팀(프레디의 패션 가게) BE 1단계 : ERD 설계 페이지입니다.
-백엔드 위키 정리는 제출 후 곧바로 진행하겠습니다.
+백엔드 위키 정리는 제출 후 곧바로 진행하겠습니다.<br>
+노션 페이지는 댓글 허용으로 열어뒀습니다.<br>감사합니다!
 
 ### ERD 사진 및 링크
 링크 : https://www.erdcloud.com/d/W7FTPYK3Y85ckBu5A
@@ -8,9 +9,9 @@
 <br>
 
 ### 테이블 정의서
-링크 : https://jelly-kiss-ca4.notion.site/2e1e5eff95288065858ffcc2b1da3014?source=copy_link
+링크 : https://www.notion.so/2e1e5eff95288065858ffcc2b1da3014?source=copy_link
 
 ### 고민한 지점들과 결정사항 문서
 설계 과정에서 고민했던 부분들과 결정을 문서화 했습니다.
 <br>
-링크 : https://jelly-kiss-ca4.notion.site/2dde5eff952880ec924cceb6fad86415?v=2dde5eff9528808e9ad1000cef34215e
+링크 : https://www.notion.so/2dde5eff952880ec924cceb6fad86415?v=2dde5eff9528808e9ad1000cef34215e&source=copy_link
