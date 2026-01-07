@@ -118,7 +118,9 @@ deploy |
 <br />
 
 ## ERD
-> 링크 : https://www.erdcloud.com/d/W7FTPYK3Y85ckBu5A
+> ERD CLOUD 링크 : https://www.erdcloud.com/d/W7FTPYK3Y85ckBu5A <br>
+> 테이블 정의서 링크 : https://www.notion.so/2e1e5eff95288065858ffcc2b1da3014?source=copy_link <br>
+> 테이블 설계 주요 고려사항 정리 링크 : https://www.notion.so/2dde5eff952880ec924cceb6fad86415?v=2dde5eff9528808e9ad1000cef34215e
 <img width="5270" height="550" alt="KTB_10_옷장관리 (4)" src="https://github.com/user-attachments/assets/c2701784-f975-431e-ba71-3c2677e81f07" />
 <br><br>
 
