@@ -293,9 +293,6 @@ ssh -i $SSH_KEY $SERVER << EOF
     source venv/bin/activate
     pip install -r requirements.txt --break-system-packages
     
-    # DB 마이그레이션
-    alembic upgrade head
-    
     # 서비스 재시작
     sudo systemctl restart klosetlab-api.service
     sleep 5
