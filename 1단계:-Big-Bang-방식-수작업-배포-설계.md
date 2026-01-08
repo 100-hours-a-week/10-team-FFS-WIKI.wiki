@@ -94,6 +94,183 @@
 
 # 3. 시스템 구성
 
+## 3.0 어떤 서비스 프로바이더를 선정할 것인가?
+저희는 초기 제품 출시를 위해 빠르게 개발을 진행하고 있는 스타트업을 가정했습니다. 저희 제품은 자신의 옷을 사진을 찍어 등록하면, AI가 원하는 스타일에 맞게 코디를 추천해줍니다. 또, 자신이 원하는 스타일에 알맞은 옷을 추천해줍니다. 유저가 많이 유입되어 서비스가 커지면, 인스타그램과 같이 SNS 기능을 추가하여, 자신의 코디를 올리고 다른 사람의 코디 및 옷장을 살펴볼 수 있는 서비스를 제공할 예정입니다. 
+
+현재 저희는 V1 개발 단계로, SNS 기능을 제외한 나머지 기능을 출시할 예정입니다. 즉, 자신의 옷을 등록하고 AI가 추천 코디를 해주는 기능과, AI가 유저가 원하는 스타일에 알맞은 옷을 추천해주는 기능을 제공할 예정입니다. 
+
+AI 기능은 모델을 직접 만들어 서빙할 예정입니다.
+
+우선 저희는 이 제품을 **소규모의 팀원, 소규모의 자원**으로 **빠르게 시장 검증**을 받는 것이 저희 목표입니다. 따라서 저희가 서비스 프로바이더를 선택한 기준은 다음과 같습니다. 
+
+1. 비용
+2. 학습 곡선 (복잡도)
+
+비용을 선정한 이유는, 비용에는 
+
+이에 맞춰, 각각의 특징을 살펴보겠습니다.
+
+1. 비용
+
+아래는 왼쪽부터 제품평 / vCPU / Memory(GB) /  시간당 비용 / 월 비용 입니다.
+
+- 극 초반, 서비스의 출시를 위해 vCPU 2 / Memeory 4GB 인 인스턴스 기준으로 산정하였습니다.
+- 디스크 볼륨 비용은 추가하지 않았습니다 (서버 비용에 비해 비교적 작은 비용을 차지하는 터라 서버 비용만 계산하였습니다)
+
+AWS
+
+- t3.medium / 2 / 4 / 59.21원 / 43,223원
+- 크레딧: $200 USD (기본 $100 + 학습 과제 $100)
+- **기간**: 60일
+- 2[https://aws.amazon.com/ko/ec2/pricing/on-demand/](https://aws.amazon.com/ko/ec2/pricing/on-demand/)
+
+GCP
+
+- c4a-standard-1 / 1 / 4 / 63.91원 / 46,654원
+- c4-highcpu-2 / 2 / 4 / 121.06원 / 88,374원
+- 크레딧: $300 USD
+- **기간**: 90일
+- [https://cloud.google.com/compute/all-pricing#general-purpose-machine-type-family](https://cloud.google.com/compute/all-pricing#general-purpose-machine-type-family)
+
+Azure
+
+- B2pls v2 / 2 / 4 / 33.60원 / 24,528원
+- **크레딧**: $200 USD
+- **기간**: 30일
+- [https://azure.microsoft.com/en-us/pricing/details/virtual-machines/linux/](https://azure.microsoft.com/en-us/pricing/details/virtual-machines/linux/)
+
+NaverCloud
+
+- c2-g2-h50 / 2 / 4 / 96원 / 69,120원
+- **크레딧**: 100,000원
+- **기간**: 90일
+- [https://www.ncloud.com/v2/product/compute/server](https://www.ncloud.com/v2/product/compute/server)
+
+KakaoCloud
+
+- t1i.medium / 2 / 4 / 44.2원 / 31.824원
+- **크레딧**: 없음
+- [https://kakaocloud.com/services/virtual-machine/pricing](https://kakaocloud.com/services/virtual-machine/pricing)
+
+KTCloud
+
+- D1 표준 / 2 / 4 / 107원 / 77,300원
+- 크레딧 : 500,000원
+- 기간 : 90일
+- [https://cloud.kt.com/product/productDetail?prodId=P000000005](https://cloud.kt.com/product/productDetail?prodId=P000000005)
+
+NHNCloud (50GB 디스크 포함)
+
+- m2.c2m4 / 2 / 4 / 93원 / 67,890원
+- 크레딧 : 없음
+- [https://www.nhncloud.com/kr/pricing](https://www.nhncloud.com/kr/pricing)
+
+삼성SDS
+
+- s2v2m4 / 2 / 4 / 103원 / 75,190원
+- 크레딧 : 없음
+- [https://cloud.samsungsds.com/serviceportal/pricing.html](https://cloud.samsungsds.com/serviceportal/pricing.html)
+
+비용 순위를 매겨보면 다음과 같습니다. 
+
+월 비용 순위 (낮은 순)
+
+1. **Azure B2pls v2** - 24,528원
+2. **KakaoCloud t1i.medium** - 31,824원
+3. **AWS t3.medium** - 43,223원
+4. **GCP c4a-standard-1** - 46,654원
+5. **NHNCloud m2.c2m4** - 67,890원 (50GB 디스크 포함)
+6. **NaverCloud c2-g2-h50** - 69,120원
+7. **삼성SDS s2v2m4** - 75,190원
+8. **KTCloud D1 표준** - 77,300원
+9. **GCP c4-highcpu-2** - 88,374원
+
+크레딧을 고려한 실질 비용 분석
+
+크레딧과 기간을 고려하면 실제 부담 비용은 다르게 계산됩니다:
+
+- **GCP c4a-standard-1**: 90일 무료 ($300 크레딧 > 90일 비용)
+- **AWS t3.medium**: 60일 무료 ($200 크레딧 > 60일 비용)
+- **Azure B2pls v2**: 30일 무료 ($200 크레딧 > 30일 비용)
+- **KTCloud D1 표준**: 약 6.5개월 무료 (500,000원 크레딧)
+- **NaverCloud**: 약 1.4개월 무료 (100,000원 크레딧)
+- **KakaoCloud, NHNCloud, 삼성SDS**: 크레딧 없음
+
+저희는 현재 **빅뱅 배포 구조를 약 한 달 정도 유지**할 예정입니다. 따라서 **한 달간 무료로 사용**할 수 있는 클라우드 서비스는 약 **GCP, AWS, Azure, KTCloud, NaverCloud**가 존재합니다. 
+
+비용적인 측면에서는 위의 5가지 클라우드가 후보군이 됩니다. 
+
+여기서 저희가 추가로 비교해볼 비용은, 기본적으로 저희에게 주어지는 AWS 100만원이라는 비용입니다. 현재 무료 크레딧을 통해 100만원 이상 제공하는 클라우드 프로바이더가 없으므로, 이 비용을 소중하게 사용해야 합니다. 따라서 해당 비용은 저희 서비스가 확장되어 EKS 도입 시 유용하게 사용되어야 하는 비용이라고 생각할 수 있습니다.
+
+정리해보면, 저희는 크레딧을 약 한 달 간 제공받을 수 있는 위의 5가지 클라우드 프로바이더(GCP, AWS, Azure, KTCloud, NaverCloud) 중 한 곳을 생각해보는 것이 가장 효율적입니다. 학습 곡선에서는 이 5가지의 클라우드 프로바이더에 대해 알아보도록 하겠습니다.
+
+1. 학습 곡선
+
+저희는 **소규모 클라우드 팀원(2명)**이 인프라를 담당합니다. 또한, 빠른 제품 출시를 위해 **학습 곡선이 낮은** 서비스 프로바이더를 선정해야 합니다. 
+학습 곡선이 낮은 클라우드 프로바이더를 선정하기 위해 아래와 같은 기준을 정해보았습니다.
+
+1. 문서화 및 학습 자료
+2. 사용자 인터페이스
+3. 사용자 수 
+4. 팀원의 클라우드 학습 수준
+
+그럼 각각에 대해 살펴보도록 하겠습니다. 
+
+1. 문서화 및 학습 자료
+    - GCP
+        - 공식 문서 한국어 제공
+        - google skills를 통해 GCP 실습 제공
+            - [https://www.skills.google/catalog?keywords=gcp&locale=](https://www.skills.google/catalog?keywords=gcp&locale=)
+    - AWS
+        - 공식 문서 한국어 제공
+    - Azure
+        - 공식 문서 한국어 제공
+        - AWS와 비교해서 사용자들이 편하게 리소스 찾을 수 있도록 구성
+    - KTCloud
+        - 일부 (G cloud) 메뉴얼 미제공
+    - NaverCloud
+        - 한국어 기반 공식 문서 제공
+    
+
+1. 사용자 인터페이스
+    - GCP, AWS, Azure 비교
+        - reddit에서 GCP가 UI가 좋다는 의견이 많음
+        - AWS는 서비스마다 UI가 달라 아쉽다는 의견
+        - GCP > AWS > Azure 순
+        - [https://www.reddit.com/r/devops/comments/1d3dxxq/which_cloud_has_the_best_user_experience_for/](https://www.reddit.com/r/devops/comments/1d3dxxq/which_cloud_has_the_best_user_experience_for/)
+    
+    - NaverCloud
+        - 한국어 인터페이스로서 보기 수월함
+    
+    - KTCloud
+        - 불친절한 콘솔
+            - 서버 삭제 등의 행위를 한 서버씩 밖에 하지 못함
+            - 서버 관리 항목에 정보가 제대로 표시되지 않는다
+            
+    
+2. 사용자 수 
+    - AWS, Azure, GCP
+        - stacoverflow에서 ‘2025 Most used Cloud Platforms’ 의 순위입니다.
+            - AWS : 48%
+            - Azure : 27.8%
+            - GCP : 25.1%
+            
+            위의 내용으로 보아, AWS와 같이 개발자들이 주로 사용하는 클라우드 프로바이더를 사용하면 더 많은 자료와 리소스를 얻을 수 있다고 판단할 수 있습니다.
+            
+            - [https://puf.io/posts/stack-overflow-survey-trends-2025/](https://puf.io/posts/stack-overflow-survey-trends-2025/)
+    - NaverCloud, KTCloud
+        - 햔실적으로 사용 경험자가 적어, 빠르게 개발하면서 생기는 문제를 해결하기 위해서는 더 많은 정보를 찾아보아야 합니다.
+    
+    1. 팀원의 클라우드 학습 수준
+        - 현재 저희 팀원 2명 전부, AWS만을 사용해본 상태입니다. 다른 서비스를 사용할 때에는 조금 다른 용어들에 익숙해질 필요가 있습니다.
+
+문서화 및 학습 자료는 KTCloud를 제외하면 다 준수한 문서화 수준을 갖고 있습니다. 추가로 GCP는 학습할 수 있는 콘솔까지 제공해주어 훨씬 편하게 학습할 수 있습니다.
+사용자 인터페이스는, 직접 사용해보진 않았지만, reddit을 통해 GCP가 가장 깔끔하다는 후기가 많습니다.
+사용자 수는 AWS가 압도적으로 많습니다.
+저희 팀원은 AWS에 익숙한 상태입니다.
+
+이를 종합해보면, 문서화도 잘 되어있고, 사용자 인터페이스가 적당하고, 사용자 수가 많아서 레퍼런스가 많고, 팀원이 빠르게 이해하고 적용할 수 있는 AWS가 적합해보입니다.
+
 ## 3.1 인프라 아키텍처
 <img width="951" height="711" alt="image" src="https://github.com/user-attachments/assets/68907b70-11ed-45d7-9374-ea97466674b3" />
 
