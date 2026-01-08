@@ -125,7 +125,6 @@
 #### Backend CI (GitHub Actions)
 
 ```yaml
-name: Backend CI
 
 on:
   push:
@@ -195,11 +194,7 @@ jobs:
         run: ./gradlew test --parallel
 
       # 산출물 저장 (Artifact)
-      - name: Upload build artifact
-        uses: actions/upload-artifact@v4
-        with:
-          name: backend-jar
-          path: build/libs/*.jar
+
 ```
 
 #### Frontend CI (GitHub Actions)
@@ -249,6 +244,62 @@ jobs:
           name: frontend-build
           path: build/
 ```
+```yaml
+name: AI CI
+
+on:
+  pull_request:
+    branches:
+      - dev
+      - main
+
+jobs:
+  ai-backend-ci:
+    runs-on: ubuntu-latest
+    
+    env:
+      PYTHONUNBUFFERED: 1
+      ENVIRONMENT: ci
+    
+    steps:
+      # 1. 소스 코드 체크아웃
+      - name: Checkout source code
+        uses: actions/checkout@v4
+      
+      # 2. Python 환경 설정
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      
+      # 3. 의존성 캐싱
+      - name: Cache pip packages
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/pip
+          key: ${{ runner.os }}-pip-${{ hashFiles('**/requirements.txt') }}
+          restore-keys: |
+            ${{ runner.os }}-pip-
+      
+      # 4. 의존성 설치
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+      
+      # 5. 코드 품질 검사
+      - name: Lint with flake8
+        run: |
+          pip install flake8
+          flake8 . --count --select=E9,F63,F7,F82 --show-source --statistics
+        continue-on-error: true
+      
+      # 6. 테스트 실행
+      - name: Run tests
+        run: |
+          pip install pytest pytest-asyncio httpx
+          pytest tests/ -v
+```
 
 - 성공 / 실패 기준
 
@@ -263,6 +314,8 @@ jobs:
   - Build 성공
   - 테스트 성공
   - Artifact 업로드 성공
+- **AI job**
+  - 
 
 #### CI 실패 조건
 - 어느 step이든 **exit code가 0이 아닐 경우 실패**
