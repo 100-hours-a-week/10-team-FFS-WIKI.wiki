@@ -194,6 +194,21 @@ jobs:
         run: ./gradlew test --parallel
 
       # 산출물 저장 (Artifact)
+			- name: Upload build artifact (main)
+			  if: github.ref == 'refs/heads/main'
+			  uses: actions/upload-artifact@v4
+			  with:
+			    name: backend-jar-main
+			    path: build/libs/*.jar
+			    retention-days: 90  # main은 90일 보관
+			
+			- name: Upload build artifact (dev)
+			  if: github.ref == 'refs/heads/dev'
+			  uses: actions/upload-artifact@v4
+			  with:
+			    name: backend-jar-dev
+			    path: build/libs/*.jar
+			    retention-days: 7  # dev는 7일 보관
 
 ```
 
@@ -237,12 +252,23 @@ jobs:
       - name: Run tests
         run: npm test -- --watch=false
 
-      # 산출물 저장 (Artifact)
-      - name: Upload build artifact
-        uses: actions/upload-artifact@v4
-        with:
-          name: frontend-build
-          path: build/
+		# 산출물 저장 (Artifact)
+		- name: Upload build artifact (main)
+		  if: github.base_ref == 'main'
+		  uses: actions/upload-artifact@v4
+		  with:
+		    name: frontend-build-main-${{ github.sha }}
+		    path: build/
+		    retention-days: 90
+		
+		# 산출물 저장 (Artifact)
+		- name: Upload build artifact (dev)
+		  if: github.base_ref == 'dev'
+		  uses: actions/upload-artifact@v4
+		  with:
+		    name: frontend-build-dev-${{ github.sha }}
+		    path: build/
+		    retention-days: 7
 ```
 ```yaml
 name: AI CI
