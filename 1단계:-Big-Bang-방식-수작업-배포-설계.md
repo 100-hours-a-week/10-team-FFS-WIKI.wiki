@@ -400,6 +400,81 @@ https://dev.mysql.com/doc/refman/8.4/en/innodb-parameters.html#sysvar_innodb_buf
 - 메모리 기준으로 생각하자
 - springboot의 heap 메모리를 어떻게 설정할 것인가 → 동시 접속자 수 결정
 
+메모리가 가장 중요한 지표이기 때문에, 어느 정도의 메모리가 필요한 지 살펴보도록 하겠습니다.
+현재 저희는 예상 DAU를 50으로 잡고 있습니다. 이때 최대 동시 사용자를 10명 정도 받는다고 생각하겠습니다.
+
+그렇다면 10명은 어느 정도의 메모리를 필요로 할까요?
+제가 개인 프로젝트로 진행했던 커뮤니티를 로컬에 띄운 뒤 부하테스트를 진행해보도록 하곘습니다.
+콘솔에서 현재 프로젝트를 실행시키고 아래 명령어를 실행시킵니다.
+
+```java
+ps aux | grep java
+top -pid 91690  
+```
+
+아무것도 동작하고 있지 않은 상태에서, 현재 차지하는 메모리는 288MB 입니다.
+
+<img width="569" height="71" alt="image" src="https://github.com/user-attachments/assets/1a3e55c6-0309-42e4-9034-62d9ef64c416" />
+
+
+여기에 k6를 이용해서 직접 부하테스트를 진행해보도록 하겠습니다.
+
+- 10명의 가상 사용자
+- 게시글 목록 조회 API 호출
+
+를 생각하고, 부하테스트를 진행해보겠습니다.
+
+```java
+import http from 'k6/http';
+import { check, sleep } from 'k6';
+
+// 테스트 설정
+export const options = {
+  stages: [
+    { duration: '30s', target: 10 },  // 30초 동안 10명까지 증가
+    { duration: '1m', target: 10 },   // 1분 동안 10명 유지
+    { duration: '10s', target: 0 },   // 10초 동안 0명으로 감소
+  ],
+  thresholds: {
+    http_req_duration: ['p(95)<500'], // 95%의 요청이 500ms 이하
+  },
+};
+
+const BASE_URL = 'http://localhost:8080';
+
+export default function () {
+  // 게시글 목록 조회 API 호출
+  const response = http.get(`${BASE_URL}/api/v1/posts?size=20`);
+
+  check(response, {
+    'status is 200': (r) => r.status === 200,
+    'response time < 500ms': (r) => r.timings.duration < 500,
+  });
+
+  // 사용자가 페이지를 읽는 시간 시뮬레이션 (1-3초 랜덤)
+  sleep(Math.random() * 2 + 1);
+}
+```
+
+결과는 아래와 같습니다. 
+
+<img width="565" height="64" alt="image" src="https://github.com/user-attachments/assets/bf7f78db-68a6-41c5-8354-c9fee64448c7" />
+
+
+메모리가 304MB 까지 사용되었습니다. 
+이전과 비교해보면
+304 - 288  = 16MB 가 사용된 것을 알 수 있습니다. **즉 10명은 16MB가 사용된다는 것을 알 수 있습니다.**
+이를 통해 **한 명의 사용자는 약 1.6MB의 메모리를 사용**하는 것을 확인하였습니다.
+
+현재 저희 서버에 띄워야하는 애플리케이션의 고정 메모리가 3.3GB + 10명의 동시 접속자가 사용하는 메모리 16MB = 약 3.4GB 의 메모리를 넘긴다면, DAU 50 동시 접속자 수 10명은 충분히 가능합니다. 따라서 저희는 Memory가 4GB인 AWS의 t3.medium을 선택하였습니다.
+
+<img width="530" height="236" alt="image" src="https://github.com/user-attachments/assets/d3531ebf-547a-4d3b-b671-ffa21f4ca60e" />
+
+
+**현재 인스턴스 동시 접속자 수**
+저희가 앞서 살펴봤듯, 한 명당 1.6MB의 메모리를 사용한다는 것을 알 수 있습니다.
+현재 저희 Heap 메모리 크기를 1GB로 설정하였으므로, 1GB * 1.6MB = 약 62.5 명의 동시 사용자를 받을 수 있다는 것을 알 수 있습니다. 
+
 ## 웹 서버 비교
 
 ### 웹 서버별 기능 비교 표
