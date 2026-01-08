@@ -451,8 +451,6 @@ export default function () {
     'response time < 500ms': (r) => r.timings.duration < 500,
   });
 
-  // 사용자가 페이지를 읽는 시간 시뮬레이션 (1-3초 랜덤)
-  sleep(Math.random() * 2 + 1);
 }
 ```
 
