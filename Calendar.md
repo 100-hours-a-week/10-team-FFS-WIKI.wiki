@@ -7,7 +7,7 @@
 | 주차 | 월 | 화 | 수 | 목 | 금 |
 |----|----|----|----|----|----|
 | 1 |  |  |  | 1/1 | 1/2 |
-| 2 | 1/5 | [1/6](https://github.com/100-hours-a-week/10-team-example-wiki/issues/4) | [1/7] (https://github.com/100-hours-a-week/10-team-FFS-WIKI/issues/14) | [1/8] (https://github.com/100-hours-a-week/10-team-FFS-WIKI/issues/22) | 1/9 |
+| 2 | 1/5 | [1/6](https://github.com/100-hours-a-week/10-team-example-wiki/issues/4) | [1/7](https://github.com/100-hours-a-week/10-team-FFS-WIKI/issues/14) | [1/8](https://github.com/100-hours-a-week/10-team-FFS-WIKI/issues/22) | 1/9 |
 | 3 | 1/12 | 1/13 | 1/14 | 1/15 | 1/16 |
 | 4 | 1/19 | 1/20 | 1/21 | 1/22 | 1/23 |
 | 5 | 1/26 | 1/27 | 1/28 | 1/29 | 1/30 |
