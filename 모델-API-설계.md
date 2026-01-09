@@ -1010,115 +1010,15 @@ sequenceDiagram
 
 ---
 
-## 5. 연동 구조 요약 흐름
+## 5. AI API 설계 시 고려해야 할 사항
 
-### 5.1 옷 등록 전체 흐름
-
-```mermaid
-sequenceDiagram
-    participant User as 사용자
-    participant FE as Frontend
-    participant BE as Spring Backend
-    participant AI as AI Service
-    participant S3 as S3
-    participant RDB as PostgreSQL
-    participant VDB as Qdrant
-
-    User->>FE: 옷 사진 업로드
-    FE->>BE: 이미지 전송
-    BE->>S3: 원본 이미지 저장
-    S3-->>BE: 이미지 URL
-    
-    BE->>AI: POST /v1/wardrobe/validate
-    AI-->>BE: 검증 결과 (task_id)
-    
-    alt 검증 통과
-        BE->>AI: POST /v1/wardrobe/analyze
-        AI-->>BE: 202 Accepted
-        
-        loop Polling
-            BE->>AI: GET /v1/wardrobe/tasks/{taskId}
-            AI-->>BE: 진행률 / 결과
-        end
-        
-        BE->>FE: 분석 결과 (수정 가능)
-        User->>FE: 메타데이터 확인/수정
-        FE->>BE: 저장 요청
-        
-        BE->>RDB: 옷 정보 저장 (item_id 생성)
-        BE->>AI: POST /v1/wardrobe/embedding
-        AI->>VDB: 벡터 저장
-        AI-->>BE: indexed: true
-        
-        BE-->>FE: 등록 완료
-    else 검증 실패
-        BE-->>FE: 에러 메시지
-    end
-```
-
-### 5.2 코디 추천 전체 흐름
-
-```mermaid
-sequenceDiagram
-    participant User as 사용자
-    participant FE as Frontend
-    participant BE as Spring Backend
-    participant AI as AI Service
-    participant RDB as PostgreSQL
-    participant VDB as Qdrant
-
-    User->>FE: "면접 코디 추천해줘"
-    FE->>BE: 코디 요청
-    BE->>AI: POST /v1/outfit/recommend
-    
-    AI->>AI: 의도 파싱 (Qwen)
-    AI->>VDB: 벡터 검색 (user_id 필터)
-    VDB-->>AI: 후보 아이템
-    AI->>AI: 코디 조합/평가 (Qwen)
-    AI-->>BE: 코디 결과 (item_id 목록)
-    
-    BE->>RDB: item_id로 상세 정보 조회
-    RDB-->>BE: 옷 상세 정보
-    
-    BE-->>FE: 코디 + 옷 상세 정보
-    FE-->>User: 코디 표시
-```
-
-### 5.3 쇼핑 검색 전체 흐름
-
-```mermaid
-sequenceDiagram
-    participant User as 사용자
-    participant FE as Frontend
-    participant BE as Spring Backend
-    participant AI as AI Service
-    participant VDB as Qdrant
-
-    User->>FE: "Y2K 크롭탑 코디"
-    FE->>BE: 검색 요청
-    BE->>AI: POST /v1/shopping/search
-    
-    AI->>AI: 쿼리 파싱 (Qwen)
-    AI->>VDB: 상품 벡터 검색 (products)
-    VDB-->>AI: 후보 상품
-    AI->>AI: 코디 조합 (Qwen)
-    AI-->>BE: 코디 결과 (상품 정보 + 링크)
-    
-    BE-->>FE: 코디 + 구매 링크
-    FE-->>User: 결과 표시
-```
-
----
-
-## 6. AI API 설계 시 고려해야 할 사항
-
-### 6.1 처리 시간과 타임아웃
-
-| 고려사항 | 설명 | 해결 방안 |
-|----------|------|-----------|
-| LLM 추론 시간 | 수 초~수십 초 소요 | 비동기 처리, 타임아웃 설정 |
-| GPU 콜드스타트 | RunPod 등 서버리스 GPU | 워밍업 요청, 예약 인스턴스 |
-| HTTP 타임아웃 | 기본 30초 제한 | 타임아웃 연장 또는 Polling |
+| 항목 | 고려 사항 | 개선 방향 및 대응 전략 |
+|------|-----------|------------------------|
+| **서비스 내 역할** | AI 서버는 추론 전용 마이크로서비스로, Spring Backend가 전체 요청 흐름을 제어함 | - AI 서비스 직접 호출 불가 (Backend 경유) <br> - 입력/출력 JSON 스키마 명확히 정의  <br> - 엔드포인트별 역할 분리 (검증/분석/추천)  |
+| **LLM 추론 지연** | Qwen-2.5-14B 의도 파싱 및 코디 평가 시 평균 3~10초 소요 | - 이미지 분석은 비동기 + Polling 처리 <br> - 코디 추천/쇼핑 검색은 동기 처리 (15초 내 응답)  <br> - 단계별 타임아웃 설정 (LLM 10초, Qdrant 5초)  |
+| **동시 요청 처리** | RunPod GPU 리소스 제한으로 병렬 추론에 한계 있음 | - Uvicorn worker 수 조정 <br> - 이미지 분석은 큐 기반 순차 처리  <br> - 동일 쿼리 임베딩 캐시 적용 (V2) |
+| **모델 로딩 시간** | RunPod 서버리스 GPU 콜드스타트 시 10~30초 지연 발생 | - 모델 preload (서버 시작 시 로딩)  <br> - sentence-transformers CPU 상시 로딩 <br> - warm-up 엔드포인트 도입 (V2) |
+| **API 경량화 및 표준화** | 추론 요청은 경량화하고, 응답 포맷은 일관되게 유지 필요 | - 입력 필드 최소화 (user_id, query 중심) <br> - 응답 JSON 스키마 표준화  <br> - 공통 에러 응답 포맷 정의  |
 
 
 cold start 해결 위한 API 추가예정
