@@ -101,160 +101,160 @@
 - Frontend
     
     ```yaml
-   # .github/workflows/frontend-cd.yml
-name: Frontend CD
-
-on:
-  workflow_run:
-    workflows: ["Frontend CI"]
-    types:
-      - completed
-    branches:
-      - dev
-      - main
-
-env:
-  APP_DIR: /home/ubuntu/app/frontend
-  BUILD_DIR: /var/www/html
-
-jobs:
-  deploy-dev:
-    if: |
-      github.event.workflow_run.conclusion == 'success' && 
-      github.event.workflow_run.head_branch == 'dev'
-    runs-on: ubuntu-latest
-    environment: development
+    # .github/workflows/frontend-cd.yml
+    name: Frontend CD
     
-    steps:
-      - name: Download artifact
-        uses: actions/download-artifact@v4
-        with:
-          name: frontend-build-dev-${{ github.event.workflow_run.head_sha }}
-          path: ./build
-          github-token: ${{ secrets.GITHUB_TOKEN }}
-          run-id: ${{ github.event.workflow_run.id }}
-      
-      - name: Display downloaded files
-        run: |
-          echo "Downloaded artifact contents:"
-          ls -la ./build
-      
-      - name: Deploy to Dev Server
-        uses: appleboy/scp-action@v0.1.4
-        with:
-          host: ${{ secrets.DEV_SERVER_HOST }}
-          username: ${{ secrets.DEV_SERVER_USER }}
-          key: ${{ secrets.DEV_SERVER_SSH_KEY }}
-          source: "build/*"
-          target: "/tmp/frontend-deploy-dev"
-          strip_components: 1
-      
-      - name: Move files and reload Nginx
-        uses: appleboy/ssh-action@v1.0.0
-        with:
-          host: ${{ secrets.DEV_SERVER_HOST }}
-          username: ${{ secrets.DEV_SERVER_USER }}
-          key: ${{ secrets.DEV_SERVER_SSH_KEY }}
-          script: |
-            sudo rm -rf ${{ env.BUILD_DIR }}/dev/*
-            sudo mkdir -p ${{ env.BUILD_DIR }}/dev
-            sudo mv /tmp/frontend-deploy-dev/* ${{ env.BUILD_DIR }}/dev/
-            sudo chown -R www-data:www-data ${{ env.BUILD_DIR }}/dev
-            
-            sudo nginx -t && sudo systemctl reload nginx
-            
-            sleep 2
-            curl -f http://localhost/dev || exit 1
-            echo "✅ Dev frontend deployed successfully"
-      
-      - name: Send Discord notification
-        if: always()
-        uses: tsickert/discord-webhook@v5.3.0
-        with:
-          webhook-url: ${{ secrets.DISCORD_WEBHOOK_URL }}
-          username: "Frontend CD Bot"
-          avatar-url: "https://github.githubassets.com/images/modules/logos_page/GitHub-Mark.png"
-          embed-title: "${{ success() && '✅ Frontend Dev 배포 성공' || '❌ Frontend Dev 배포 실패' }}"
-          embed-description: |
-            **브랜치:** `dev`
-            **커밋:** `${{ github.event.workflow_run.head_sha }}`
-            **배포자:** ${{ github.event.workflow_run.head_commit.author.name }}
-            
-            [📋 CD 로그](${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }})
-          embed-color: ${{ success() && '3066993' || '15158332' }}
-
-  deploy-prod:
-    if: |
-      github.event.workflow_run.conclusion == 'success' && 
-      github.event.workflow_run.head_branch == 'main'
-    runs-on: ubuntu-latest
-    environment: 
-      name: production
-      url: https://your-domain.com
+    on:
+      workflow_run:
+        workflows: ["Frontend CI"]
+        types:
+          - completed
+        branches:
+          - dev
+          - main
     
-    steps:
-      - name: Download artifact
-        uses: actions/download-artifact@v4
-        with:
-          name: frontend-build-main-${{ github.event.workflow_run.head_sha }}
-          path: ./build
-          github-token: ${{ secrets.GITHUB_TOKEN }}
-          run-id: ${{ github.event.workflow_run.id }}
-      
-      - name: Display downloaded files
-        run: |
-          echo "Downloaded artifact contents:"
-          ls -la ./build
-      
-      - name: Deploy build files to server
-        uses: appleboy/scp-action@v0.1.4
-        with:
-          host: ${{ secrets.PROD_SERVER_HOST }}
-          username: ${{ secrets.PROD_SERVER_USER }}
-          key: ${{ secrets.PROD_SERVER_SSH_KEY }}
-          source: "build/*"
-          target: "/tmp/frontend-deploy"
-          strip_components: 1
-      
-      - name: Execute deploy script
-        uses: appleboy/ssh-action@v1.0.0
-        with:
-          host: ${{ secrets.PROD_SERVER_HOST }}
-          username: ${{ secrets.PROD_SERVER_USER }}
-          key: ${{ secrets.PROD_SERVER_SSH_KEY }}
-          script: |
-            cd ${{ env.APP_DIR }}
-            ./deploy.sh
-      
-      - name: Rollback on Failure
-        if: failure()
-        uses: appleboy/ssh-action@v1.0.0
-        with:
-          host: ${{ secrets.PROD_SERVER_HOST }}
-          username: ${{ secrets.PROD_SERVER_USER }}
-          key: ${{ secrets.PROD_SERVER_SSH_KEY }}
-          script: |
-            cd ${{ env.APP_DIR }}
-            ./rollback.sh
-      
-      - name: Send Discord notification
-        if: always()
-        uses: tsickert/discord-webhook@v5.3.0
-        with:
-          webhook-url: ${{ secrets.DISCORD_WEBHOOK_URL }}
-          username: "Frontend CD Bot"
-          avatar-url: "https://github.githubassets.com/images/modules/logos_page/GitHub-Mark.png"
-          embed-title: "${{ success() && '✅ Frontend Production 배포 성공' || '❌ Frontend Production 배포 실패 (롤백 완료)' }}"
-          embed-description: |
-            **브랜치:** `main`
-            **커밋:** `${{ github.event.workflow_run.head_sha }}`
-            **배포자:** ${{ github.event.workflow_run.head_commit.author.name }}
-            
-            ${{ failure() && '⚠️ 배포 실패로 자동 롤백되었습니다.' || '' }}
-            
-            [📋 CD 로그](${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }})
-            [🌐 서비스 확인](https://your-domain.com)
-          embed-color: ${{ success() && '3066993' || '15158332' }}
+    env:
+      APP_DIR: /home/ubuntu/app/frontend
+      BUILD_DIR: /var/www/html
+    
+    jobs:
+      deploy-dev:
+        if: |
+          github.event.workflow_run.conclusion == 'success' && 
+          github.event.workflow_run.head_branch == 'dev'
+        runs-on: ubuntu-latest
+        environment: development
+        
+        steps:
+          - name: Download artifact
+            uses: actions/download-artifact@v4
+            with:
+              name: frontend-build-dev-${{ github.event.workflow_run.head_sha }}
+              path: ./build
+              github-token: ${{ secrets.GITHUB_TOKEN }}
+              run-id: ${{ github.event.workflow_run.id }}
+          
+          - name: Display downloaded files
+            run: |
+              echo "Downloaded artifact contents:"
+              ls -la ./build
+          
+          - name: Deploy to Dev Server
+            uses: appleboy/scp-action@v0.1.4
+            with:
+              host: ${{ secrets.DEV_SERVER_HOST }}
+              username: ${{ secrets.DEV_SERVER_USER }}
+              key: ${{ secrets.DEV_SERVER_SSH_KEY }}
+              source: "build/*"
+              target: "/tmp/frontend-deploy-dev"
+              strip_components: 1
+          
+          - name: Move files and reload Nginx
+            uses: appleboy/ssh-action@v1.0.0
+            with:
+              host: ${{ secrets.DEV_SERVER_HOST }}
+              username: ${{ secrets.DEV_SERVER_USER }}
+              key: ${{ secrets.DEV_SERVER_SSH_KEY }}
+              script: |
+                sudo rm -rf ${{ env.BUILD_DIR }}/dev/*
+                sudo mkdir -p ${{ env.BUILD_DIR }}/dev
+                sudo mv /tmp/frontend-deploy-dev/* ${{ env.BUILD_DIR }}/dev/
+                sudo chown -R www-data:www-data ${{ env.BUILD_DIR }}/dev
+                
+                sudo nginx -t && sudo systemctl reload nginx
+                
+                sleep 2
+                curl -f http://localhost/dev || exit 1
+                echo "✅ Dev frontend deployed successfully"
+          
+          - name: Send Discord notification
+            if: always()
+            uses: tsickert/discord-webhook@v5.3.0
+            with:
+              webhook-url: ${{ secrets.DISCORD_WEBHOOK_URL }}
+              username: "Frontend CD Bot"
+              avatar-url: "https://github.githubassets.com/images/modules/logos_page/GitHub-Mark.png"
+              embed-title: "${{ success() && '✅ Frontend Dev 배포 성공' || '❌ Frontend Dev 배포 실패' }}"
+              embed-description: |
+                **브랜치:** `dev`
+                **커밋:** `${{ github.event.workflow_run.head_sha }}`
+                **배포자:** ${{ github.event.workflow_run.head_commit.author.name }}
+                
+                [📋 CD 로그](${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }})
+              embed-color: ${{ success() && '3066993' || '15158332' }}
+    
+      deploy-prod:
+        if: |
+          github.event.workflow_run.conclusion == 'success' && 
+          github.event.workflow_run.head_branch == 'main'
+        runs-on: ubuntu-latest
+        environment: 
+          name: production
+          url: https://your-domain.com
+        
+        steps:
+          - name: Download artifact
+            uses: actions/download-artifact@v4
+            with:
+              name: frontend-build-main-${{ github.event.workflow_run.head_sha }}
+              path: ./build
+              github-token: ${{ secrets.GITHUB_TOKEN }}
+              run-id: ${{ github.event.workflow_run.id }}
+          
+          - name: Display downloaded files
+            run: |
+              echo "Downloaded artifact contents:"
+              ls -la ./build
+          
+          - name: Deploy build files to server
+            uses: appleboy/scp-action@v0.1.4
+            with:
+              host: ${{ secrets.PROD_SERVER_HOST }}
+              username: ${{ secrets.PROD_SERVER_USER }}
+              key: ${{ secrets.PROD_SERVER_SSH_KEY }}
+              source: "build/*"
+              target: "/tmp/frontend-deploy"
+              strip_components: 1
+          
+          - name: Execute deploy script
+            uses: appleboy/ssh-action@v1.0.0
+            with:
+              host: ${{ secrets.PROD_SERVER_HOST }}
+              username: ${{ secrets.PROD_SERVER_USER }}
+              key: ${{ secrets.PROD_SERVER_SSH_KEY }}
+              script: |
+                cd ${{ env.APP_DIR }}
+                ./deploy.sh
+          
+          - name: Rollback on Failure
+            if: failure()
+            uses: appleboy/ssh-action@v1.0.0
+            with:
+              host: ${{ secrets.PROD_SERVER_HOST }}
+              username: ${{ secrets.PROD_SERVER_USER }}
+              key: ${{ secrets.PROD_SERVER_SSH_KEY }}
+              script: |
+                cd ${{ env.APP_DIR }}
+                ./rollback.sh
+          
+          - name: Send Discord notification
+            if: always()
+            uses: tsickert/discord-webhook@v5.3.0
+            with:
+              webhook-url: ${{ secrets.DISCORD_WEBHOOK_URL }}
+              username: "Frontend CD Bot"
+              avatar-url: "https://github.githubassets.com/images/modules/logos_page/GitHub-Mark.png"
+              embed-title: "${{ success() && '✅ Frontend Production 배포 성공' || '❌ Frontend Production 배포 실패 (롤백 완료)' }}"
+              embed-description: |
+                **브랜치:** `main`
+                **커밋:** `${{ github.event.workflow_run.head_sha }}`
+                **배포자:** ${{ github.event.workflow_run.head_commit.author.name }}
+                
+                ${{ failure() && '⚠️ 배포 실패로 자동 롤백되었습니다.' || '' }}
+                
+                [📋 CD 로그](${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }})
+                [🌐 서비스 확인](https://your-domain.com)
+              embed-color: ${{ success() && '3066993' || '15158332' }}
     ```
     
     ```yaml
