@@ -11,16 +11,16 @@
 ---
 
 ## 🛠️ Backend Wiki
-- [Backend Wiki](Backend-Wiki)
-  - [[BE] 1단계 : ERD 설계](BE-1단계-ERD-설계)
+- [[Backend Wiki]]
+  - [[BE] 1단계 : ERD 설계]
 
 ---
 
 ## ☁️ Cloud Wiki
-- [Cloud Wiki](Cloud-Wiki)
-  - [1단계 : Big Bang 방식 수작업 배포 설계](1단계-Big-Bang-방식-수작업-배포-설계)
-  - [2단계 : CI 파이프라인 구축 설계](2단계-CI-파이프라인-구축-설계)
-  - [3단계 : CD(지속적 배포) 파이프라인 구축](3단계-CD지속적-배포-파이프라인-구축)
+- [[Cloud Wiki]]
+  - [[1단계: Big Bang 방식 수작업 배포 설계]]
+  - [[2단계: CI 파이프라인 구축 설계]]
+  - [[3단계: CD(지속적 배포) 파이프라인 구축]]
 
 ---
 
