@@ -12,7 +12,7 @@
 
 ## 🛠️ Backend Wiki
 - [[Backend Wiki]]
-  - [[BE] 1단계 : ERD 설계]
+  - [[1단계 : ERD 설계]]
 
 ---
 
