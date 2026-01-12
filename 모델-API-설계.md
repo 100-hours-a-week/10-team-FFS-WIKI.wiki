@@ -1,42 +1,82 @@
-## 1. API 엔드포인트 목록
+
+## 서비스 소개
+
+### 1. 디지털 옷장 등록 (이미지 검증 + AI 분석)
+
+본 서비스는 사용자가 옷 사진을 업로드하면 AI가 자동으로 분석하여 디지털 옷장을 구축합니다. 하지만, 업로드된 이미지가 실제로 패션 아이템인지, 중복된 옷은 아닌지, 품질이 적절한지를 일일이 판단하기는 어렵습니다. 저희는 이를 'AI에게' 맡기기로 했습니다.
+
+AI 모델은 다음과 같은 역할을 수행합니다:
+- 업로드된 이미지가 패션 아이템인지 검증 (어뷰징 체크)
+- 중복 이미지 및 유사한 옷 감지 (해시 + 벡터 유사도)
+- NSFW 콘텐츠 및 품질 불량 이미지 필터링
+- 배경 제거 후 카테고리, 색상, 소재, 스타일 자동 분석
+- 분석 결과를 BE로 전달 → 사용자가 수정 가능한 UI 제공 (FE)
+- 비동기 처리(Callback)로 사용자 경험을 방해하지 않음
+
+[[1️⃣ 이미지 어뷰징 체크 API 설계](#21-이미지-어뷰징-체크-api)]
+
+[[2️⃣ 이미지 분석 API 설계 (Callback)](#22-이미지-분석-api-callback)] 
 
 ---
 
-1. 디지털 옷장 등록 (이미지 검증 + AI 분석)
-본 서비스는 사용자가 옷 사진을 업로드하면 AI가 자동으로 분석하여 디지털 옷장을 구축합니다. 하지만, 업로드된 이미지가 실제로 패션 아이템인지, 중복된 옷은 아닌지, 품질이 적절한지를 일일이 판단하기는 어렵습니다. 저희는 이를 'AI에게' 맡기기로 했습니다.
-AI 모델은 다음과 같은 역할을 수행합니다:
-업로드된 이미지가 패션 아이템인지 검증 (어뷰징 체크)
-중복 이미지 및 유사한 옷 감지 (해시 + 벡터 유사도)
-NSFW 콘텐츠 및 품질 불량 이미지 필터링
-배경 제거 후 카테고리, 색상, 소재, 스타일 자동 분석
-비동기 처리(Polling)로 사용자 경험을 방해하지 않음
+### 2. 자연어 기반 코디 추천
 
-   [1️⃣ 이미지 어뷰징 체크 API 설계](#21-이미지-어뷰징-체크-api)
+본 서비스의 코디 추천은 단순한 카테고리 매칭이 아닙니다. 저희는 사용자의 자연어 요청을 이해하고, 개인 옷장에서 TPO(시간/장소/상황)에 맞는 코디를 추천하는 AI 시스템을 설계했습니다.
 
-2. 자연어 기반 코디 추천
-본 서비스의 코디 추천은 단순한 카테고리 매칭이 아닙니다. 저희는 사용자의 자연어 요청을 이해하고, 개인 옷장에서 TPO에 맞는 코디를 추천하는 AI 시스템을 설계했습니다.
+AI 모델은 다음과 같은 방식으로 동작합니다:
+- 사용자가 자연어로 코디 요청 입력 (예: "내일 면접인데 깔끔한 코디 추천해줘")
+- LLM(Qwen-2.5-14B)이 요청 의도를 파싱하여 TPO, 스타일, 시즌 추출
+- 벡터DB(Qdrant)에서 사용자 옷장 내 적합한 아이템 검색
+- LLM이 검색된 아이템으로 코디 조합 생성 및 평가
+- 상위 3개 코디를 BE로 전달 → 코디 이미지와 함께 UI 표시 (FE)
+- 옷이 부족한 경우 대체 아이템으로 구성 후 안내 메시지 제공
 
-   [2️⃣ 코디 추천 API 설계](#26-코디-추천-api)
+**[[4️⃣ 코디 추천 API 설계](#25-코디-추천-api)
 
-3. 스타일 기반 쇼핑 검색
-본 서비스는 단순한 상품 검색을 넘어, 사용자가 원하는 스타일에 맞는 코디 조합을 외부 쇼핑몰 상품으로 추천합니다.
+---
 
-   [3️⃣ 쇼핑 검색 API 설계](#27-쇼핑-검색-api)
+### 3. 스타일 기반 쇼핑 검색
 
-4. 옷장 벡터 관리 (임베딩 저장/삭제)
-본 서비스의 코디 추천과 검색은 벡터 유사도 기반으로 동작합니다. 사용자가 옷을 등록/수정/삭제할 때마다 벡터DB도 함께 관리해야 합니다.
+본 서비스는 단순한 상품 검색을 넘어, 사용자가 원하는 스타일에 맞는 코디 조합을 외부 쇼핑몰 상품으로 추천합니다. 저희는 자연어 검색어를 이해하고, 가격/브랜드 필터를 자동 추출하여 맞춤형 쇼핑 코디를 제안하는 AI 시스템을 설계했습니다.
 
-   [4️⃣ 임베딩 저장 API 설계](#24-임베딩-저장-api)
+AI 모델은 다음과 같은 방식으로 동작합니다:
+- 사용자가 자연어로 쇼핑 검색 입력 (예: "3만원 이하 Y2K 크롭탑 코디")
+- LLM이 검색어에서 스타일 키워드와 필터 조건(가격, 브랜드) 자동 파싱
+- 벡터DB에서 사전 크롤링된 상품 중 적합한 아이템 검색
+- LLM이 검색된 상품으로 코디 조합 생성
+- 상위 3개 코디를 외부 구매 링크와 함께 BE로 전달 → UI 표시 (FE)
+- 검색 결과가 없는 경우 빈 배열 반환 (에러가 아닌 정상 응답)
 
-   [5️⃣ 아이템 삭제 API 설계](#25-아이템-삭제-api)
+** [[5️⃣ 쇼핑 검색 API 설계](https://claude.ai/chat/2a2ad4c8-3d24-411a-89ba-0e9dec0565d5#26-%EC%87%BC%ED%95%91-%EA%B2%80%EC%83%89-api)](#26-쇼핑-검색-api)
+
+---
+
+### 4. 옷장 벡터 관리 (임베딩 저장/삭제)
+
+본 서비스의 코디 추천과 검색은 벡터 유사도 기반으로 동작합니다. 사용자가 옷을 등록하거나 수정할 때마다 해당 아이템의 임베딩을 생성하여 벡터DB에 저장해야 하며, 삭제 시에는 벡터DB에서도 함께 제거해야 합니다.
+
+AI 모델은 다음과 같은 방식으로 동작합니다:
+- 사용자가 옷 정보를 최종 확정하면 BE가 임베딩 저장 API 호출
+- 메타데이터(카테고리, 색상, 소재, 스타일)를 조합하여 캡션 텍스트 생성
+- sentence-transformers로 캡션을 768차원 벡터로 변환
+- Qdrant에 벡터와 메타데이터를 함께 저장 (upsert 방식)
+- 사용자가 옷을 삭제하면 BE가 삭제 API 호출 → Qdrant에서 벡터 제거
+- RDB와 벡터DB 간 데이터 일관성 유지
+
+**➡️ [[6️⃣ 임베딩 저장 API 설계](https://claude.ai/chat/2a2ad4c8-3d24-411a-89ba-0e9dec0565d5#23-%EC%9E%84%EB%B2%A0%EB%94%A9-%EC%A0%80%EC%9E%A5-api)](#23-임베딩-저장-api)**
+
+**➡️ [[7️⃣ 아이템 삭제 API 설계](https://claude.ai/chat/2a2ad4c8-3d24-411a-89ba-0e9dec0565d5#24-%EC%95%84%EC%9D%B4%ED%85%9C-%EC%82%AD%EC%A0%9C-api)](#24-아이템-삭제-api)**
+
+---
+
+## 1. API 엔드포인트 목록
 
 ### 1.1 전체 API 목록
 
 | 분류 | Method | Endpoint | 설명 | 처리 방식 |
 |------|:------:|----------|------|:---------:|
 | 이미지 검증 | POST | `/v1/wardrobe/validate` | 이미지 어뷰징 체크 | 동기 |
-| 이미지 분석 | POST | `/v1/wardrobe/analyze` | 배경 제거 + AI 분석 시작 | 비동기 |
-| 분석 상태 조회 | GET | `/v1/wardrobe/tasks/{taskId}` | 분석 진행률 및 결과 조회 | Polling |
+| 이미지 분석 | POST | `/v1/wardrobe/analyze` | 배경 제거 + AI 분석 | 비동기 (Callback) |
 | 임베딩 저장 | POST | `/v1/wardrobe/embedding` | 벡터 생성 및 Qdrant 저장 | 동기 |
 | 아이템 삭제 | DELETE | `/v1/wardrobe/{itemId}` | Qdrant에서 벡터 삭제 | 동기 |
 | 코디 추천 | POST | `/v1/outfit/recommend` | 내 옷장 기반 코디 추천 | 동기 |
@@ -52,6 +92,18 @@ AI 모델을 서비스에 통합하려면 외부 또는 다른 모듈에서 모�
 | **책임 분리** | AI 모델 호출 로직을 AI 서비스에 캡슐화하여 Backend 코드 단순화 |
 | **확장성** | 모델 교체, 버전 업그레이드 시 API 인터페이스만 유지하면 클라이언트 영향 최소화 |
 | **협업 효율** | 명확한 인터페이스 정의로 프론트엔드, 백엔드, AI 팀 간 병렬 개발 가능 |
+
+### 1.3 기본 설정
+
+| 항목 | 값 |
+|------|-----|
+| Base URL | `https://api-ai.{domain}.com/v1` |
+| 프로토콜 | HTTPS |
+| 데이터 형식 | JSON |
+| 인코딩 | UTF-8 |
+| 인증 | API Key (Header: `X-API-Key`) |
+
+---
 
 ## 2. API 상세 설명
 
@@ -70,6 +122,46 @@ AI 모델을 서비스에 통합하려면 외부 또는 다른 모듈에서 모�
 
 #### 시퀀스 다이어그램
 
+```mermaid
+sequenceDiagram
+    participant FE as Frontend
+    participant BE as Spring Backend
+    participant AI as AI Service
+    participant S3 as S3 Storage
+    participant Qdrant as Qdrant
+
+    FE->>BE: 이미지 업로드 요청
+    BE->>S3: 원본 이미지 임시 저장
+    S3-->>BE: 이미지 URL 반환
+    BE->>AI: POST /v1/wardrobe/validate
+    
+    AI->>AI: 1. 메타데이터 검증 (포맷, 크기)
+    AI->>Qdrant: 2a. L1 해시 중복 체크
+    Qdrant-->>AI: 중복 여부
+    AI->>Qdrant: 2b. L2 벡터 유사도 체크
+    Qdrant-->>AI: 유사 아이템 여부
+    AI->>AI: 3. 패션 아이템 분류
+    AI->>AI: 4. NSFW 검사
+    AI->>AI: 5. 이미지 품질 검사
+    
+    AI-->>BE: 검증 결과 (taskId + 통과/실패 목록)
+    BE-->>FE: 결과 표시
+```
+
+#### URL 호출 예시
+
+```bash
+curl -X POST https://api-ai.example.com/v1/wardrobe/validate \
+  -H "Content-Type: application/json" \
+  -H "X-API-Key: your-api-key" \
+  -d '{
+    "user_id": "user_12345",
+    "images": [
+      "https://s3.example.com/temp/image1.jpg",
+      "https://s3.example.com/temp/image2.jpg"
+    ]
+  }'
+```
 
 #### Request
 
@@ -85,8 +177,8 @@ AI 모델을 서비스에 통합하려면 외부 또는 다른 모듈에서 모�
 
 | 필드 | 타입 | 필수 | 설명 | 제약조건 |
 |------|------|:----:|------|----------|
-| `user_id` | string | o | 사용자 고유 식별자 | UUID 형식 |
-| `images` | string[] | o | 검증할 이미지 URL 목록 | 최대 10개 |
+| `user_id` | string | ✅ | 사용자 고유 식별자 | UUID 형식 |
+| `images` | string[] | ✅ | 검증할 이미지 URL 목록 | 최대 10개 |
 
 #### Response (200 OK)
 
@@ -157,7 +249,7 @@ AI 모델을 서비스에 통합하려면 외부 또는 다른 모듈에서 모�
 
 ---
 
-### 2.2 이미지 분석 시작 API
+### 2.2 이미지 분석 API (Callback)
 
 #### 개요
 
@@ -165,8 +257,8 @@ AI 모델을 서비스에 통합하려면 외부 또는 다른 모듈에서 모�
 |------|------|
 | Endpoint | `/v1/wardrobe/analyze` |
 | Method | `POST` |
-| 설명 | 어뷰징 통과 이미지의 배경 제거 및 AI 분석 시작 |
-| 처리 방식 | 비동기 (백그라운드 처리) |
+| 설명 | 어뷰징 통과 이미지의 배경 제거 및 AI 분석, 완료 시 Callback |
+| 처리 방식 | 비동기 (Callback) |
 
 #### 시퀀스 다이어그램
 
@@ -177,8 +269,8 @@ sequenceDiagram
     participant GPU as GPU Worker (RunPod)
     participant S3 as S3 Storage
 
-    BE->>AI: POST /v1/wardrobe/analyze (task_id, images)
-    AI-->>BE: 202 Accepted (즉시 반환)
+    BE->>AI: POST /v1/wardrobe/analyze (callback_url 포함)
+    AI-->>BE: 202 Accepted (task_id)
     
     Note over AI,GPU: 백그라운드 처리 시작
     
@@ -189,9 +281,29 @@ sequenceDiagram
         
         AI->>GPU: BLIP-2 이미지 분석
         GPU-->>AI: 카테고리, 색상, 소재, 스타일태그, 캡션
-        
-        AI->>AI: 결과 저장 (상태: COMPLETED)
     end
+    
+    AI->>BE: POST callback_url (분석 결과)
+    BE-->>AI: 200 OK
+```
+
+#### URL 호출 예시
+
+```bash
+curl -X POST https://api-ai.example.com/v1/wardrobe/analyze \
+  -H "Content-Type: application/json" \
+  -H "X-API-Key: your-api-key" \
+  -d '{
+    "task_id": "01ARZ3NDEKTSV4RRFFQ69G5FAV",
+    "user_id": "user_12345",
+    "callback_url": "https://api.example.com/callback/wardrobe/analyze",
+    "images": [
+      {
+        "origin_url": "https://s3.example.com/temp/image1.jpg",
+        "upload_url": "https://s3.example.com/uploads/user_12345/image1.jpg"
+      }
+    ]
+  }'
 ```
 
 #### Request
@@ -200,6 +312,7 @@ sequenceDiagram
 {
   "task_id": "01ARZ3NDEKTSV4RRFFQ69G5FAV",
   "user_id": "user_12345",
+  "callback_url": "https://api.example.com/callback/wardrobe/analyze",
   "images": [
     {
       "origin_url": "https://s3.example.com/temp/image1.jpg",
@@ -215,11 +328,12 @@ sequenceDiagram
 
 | 필드 | 타입 | 필수 | 설명 |
 |------|------|:----:|------|
-| `task_id` | string | o | validate에서 반환된 작업 ID |
-| `user_id` | string | o | 사용자 고유 식별자 |
-| `images` | array | o | 분석할 이미지 목록 (통과된 것만) |
-| `images[].origin_url` | string | o | 원본 이미지 URL |
-| `images[].upload_url` | string | o | S3 업로드된 이미지 URL |
+| `task_id` | string | ✅ | validate에서 반환된 작업 ID |
+| `user_id` | string | ✅ | 사용자 고유 식별자 |
+| `callback_url` | string | ✅ | 분석 완료 시 결과를 전달받을 URL |
+| `images` | array | ✅ | 분석할 이미지 목록 (통과된 것만) |
+| `images[].origin_url` | string | ✅ | 원본 이미지 URL |
+| `images[].upload_url` | string | ✅ | S3 업로드된 이미지 URL |
 
 #### Response (202 Accepted)
 
@@ -239,68 +353,16 @@ sequenceDiagram
 | `queued` | number | 대기 중인 이미지 수 |
 | `message` | string | 상태 메시지 |
 
-#### 에러 코드
+#### Callback Request (AI → Spring Backend)
 
-| 코드 | HTTP | 설명 |
-|------|:----:|------|
-| `INVALID_TASK_ID` | 400 | 유효하지 않은 task_id |
-| `TASK_NOT_FOUND` | 404 | 존재하지 않는 task_id |
-| `ALREADY_PROCESSING` | 409 | 이미 처리 중인 작업 |
-| `NO_VALID_IMAGES` | 422 | 분석할 이미지 없음 |
+분석이 완료되면 AI 서비스가 `callback_url`로 POST 요청을 보냅니다.
 
----
-
-### 2.3 분석 상태 조회 API (Polling)
-
-#### 개요
-
-| 항목 | 내용 |
-|------|------|
-| Endpoint | `/v1/wardrobe/tasks/{taskId}` |
-| Method | `GET` |
-| 설명 | 분석 작업의 진행 상태 및 결과 조회 |
-| 처리 방식 | Polling (권장 간격: 5초) |
-
-#### 시퀀스 다이어그램
-
-```mermaid
-sequenceDiagram
-    participant BE as Spring Backend
-    participant AI as AI Service
-
-    loop Polling (5초 간격, 최대 5분)
-        BE->>AI: GET /v1/wardrobe/tasks/{taskId}
-        
-        alt 처리 중
-            AI-->>BE: status: PROCESSING, progress 정보
-        else 완료
-            AI-->>BE: status: COMPLETED, 전체 결과
-        else 실패
-            AI-->>BE: status: FAILED, 에러 정보
-        end
-    end
-```
-
-
-
-#### Request
-
-| 파라미터 | 위치 | 타입 | 필수 | 설명 |
-|----------|------|------|:----:|------|
-| `taskId` | path | string | ✅ | 작업 식별자 |
-
-#### Response - 진행 중 (200 OK)
+**성공 시:**
 
 ```json
 {
   "task_id": "01ARZ3NDEKTSV4RRFFQ69G5FAV",
-  "status": "PROCESSING",
-  "meta": {
-    "total": 7,
-    "completed": 3,
-    "processing": 4,
-    "is_finished": false
-  },
+  "status": "COMPLETED",
   "results": [
     {
       "origin_url": "https://s3.example.com/temp/image1.jpg",
@@ -317,49 +379,29 @@ sequenceDiagram
           "style_tags": ["캐주얼", "따뜻한"]
         },
         "caption": "빨간색 라운드넥 니트 스웨터, 캐주얼한 느낌"
-      }
-    },
-    {
-      "origin_url": "https://s3.example.com/temp/image5.jpg",
-      "status": "PROCESSING",
-      "progress": {
-        "preprocessing": "DONE",
-        "background_removal": "DONE",
-        "analysis": "IN_PROGRESS"
       }
     }
   ]
 }
 ```
 
-#### Response - 완료 (200 OK)
+**실패 시:**
 
 ```json
 {
   "task_id": "01ARZ3NDEKTSV4RRFFQ69G5FAV",
-  "status": "COMPLETED",
-  "meta": {
-    "total": 7,
-    "completed": 7,
-    "processing": 0,
-    "is_finished": true
+  "status": "FAILED",
+  "error": {
+    "code": "ANALYSIS_FAILED",
+    "detail": "이미지 분석 중 오류가 발생했습니다"
   },
   "results": [
     {
       "origin_url": "https://s3.example.com/temp/image1.jpg",
-      "status": "COMPLETED",
-      "data": {
-        "cloth_id": "cloth_a1b2c3",
-        "images": {
-          "processed_url": "https://s3.example.com/processed/user_12345/cloth_a1b2c3.png"
-        },
-        "attributes": {
-          "category": "상의",
-          "color": "빨강",
-          "material": "니트",
-          "style_tags": ["캐주얼", "따뜻한"]
-        },
-        "caption": "빨간색 라운드넥 니트 스웨터, 캐주얼한 느낌"
+      "status": "FAILED",
+      "error": {
+        "code": "BACKGROUND_REMOVAL_FAILED",
+        "detail": "배경 제거 처리 중 오류가 발생했습니다"
       }
     }
   ]
@@ -369,11 +411,8 @@ sequenceDiagram
 | 필드 | 타입 | 설명 |
 |------|------|------|
 | `task_id` | string | 작업 식별자 |
-| `status` | string | `PROCESSING`, `COMPLETED`, `FAILED`, `TIMEOUT` |
-| `meta.total` | number | 전체 이미지 수 |
-| `meta.completed` | number | 완료된 이미지 수 |
-| `meta.processing` | number | 처리 중인 이미지 수 |
-| `meta.is_finished` | boolean | 전체 작업 완료 여부 |
+| `status` | string | `COMPLETED`, `PARTIAL`, `FAILED` |
+| `results` | array | 각 이미지별 분석 결과 |
 | `results[].status` | string | 개별 이미지 상태 |
 | `results[].data.cloth_id` | string | 생성된 옷 ID |
 | `results[].data.images.processed_url` | string | 배경 제거된 이미지 URL |
@@ -384,12 +423,15 @@ sequenceDiagram
 
 | 코드 | HTTP | 설명 |
 |------|:----:|------|
+| `INVALID_TASK_ID` | 400 | 유효하지 않은 task_id |
+| `INVALID_CALLBACK_URL` | 400 | 유효하지 않은 callback_url |
 | `TASK_NOT_FOUND` | 404 | 존재하지 않는 task_id |
-| `TASK_EXPIRED` | 410 | 만료된 작업 (24시간 후 삭제) |
+| `ALREADY_PROCESSING` | 409 | 이미 처리 중인 작업 |
+| `NO_VALID_IMAGES` | 422 | 분석할 이미지 없음 |
 
 ---
 
-### 2.4 임베딩 저장 API
+### 2.3 임베딩 저장 API
 
 #### 개요
 
@@ -423,6 +465,24 @@ sequenceDiagram
     AI-->>BE: 200 OK (caption, indexed: true)
 ```
 
+#### URL 호출 예시
+
+```bash
+curl -X POST https://api-ai.example.com/v1/wardrobe/embedding \
+  -H "Content-Type: application/json" \
+  -H "X-API-Key: your-api-key" \
+  -d '{
+    "user_id": "user_12345",
+    "item_id": "cloth_a1b2c3",
+    "image_url": "https://s3.example.com/processed/user_12345/cloth_a1b2c3.png",
+    "metadata": {
+      "category": "상의",
+      "color": "빨강",
+      "material": "니트",
+      "style_tags": ["캐주얼", "따뜻한"]
+    }
+  }'
+```
 
 #### Request
 
@@ -442,14 +502,14 @@ sequenceDiagram
 
 | 필드 | 타입 | 필수 | 설명 | 제약조건 |
 |------|------|:----:|------|----------|
-| `user_id` | string | o | 사용자 고유 식별자 | UUID 형식 |
-| `item_id` | string | o | 아이템 고유 식별자 | RDB에서 생성된 ID |
-| `image_url` | string | o | 처리된 이미지 URL | S3 URL |
-| `metadata` | object | o | 옷 메타데이터 | - |
-| `metadata.category` | string | o | 카테고리 | 상의, 하의, 아우터, 원피스, 신발, 악세사리 |
-| `metadata.color` | string | o | 주요 색상 | - |
-| `metadata.material` | string | o | 소재 | - |
-| `metadata.style_tags` | string[] | o | 스타일 태그 | 최대 5개 |
+| `user_id` | string | ✅ | 사용자 고유 식별자 | UUID 형식 |
+| `item_id` | string | ✅ | 아이템 고유 식별자 | RDB에서 생성된 ID |
+| `image_url` | string | ✅ | 처리된 이미지 URL | S3 URL |
+| `metadata` | object | ✅ | 옷 메타데이터 | - |
+| `metadata.category` | string | ✅ | 카테고리 | 상의, 하의, 아우터, 원피스, 신발, 악세사리 |
+| `metadata.color` | string | ✅ | 주요 색상 | - |
+| `metadata.material` | string | ✅ | 소재 | - |
+| `metadata.style_tags` | string[] | ✅ | 스타일 태그 | 최대 5개 |
 
 #### Response (200 OK)
 
@@ -481,7 +541,7 @@ sequenceDiagram
 
 ---
 
-### 2.5 아이템 삭제 API
+### 2.4 아이템 삭제 API
 
 #### 개요
 
@@ -516,13 +576,19 @@ sequenceDiagram
     end
 ```
 
+#### URL 호출 예시
+
+```bash
+curl -X DELETE "https://api-ai.example.com/v1/wardrobe/cloth_a1b2c3?user_id=user_12345" \
+  -H "X-API-Key: your-api-key"
+```
 
 #### Request
 
 | 파라미터 | 위치 | 타입 | 필수 | 설명 |
 |----------|------|------|:----:|------|
-| `itemId` | path | string | o | 삭제할 아이템 ID |
-| `user_id` | query | string | o | 사용자 식별자 (소유권 확인) |
+| `itemId` | path | string | ✅ | 삭제할 아이템 ID |
+| `user_id` | query | string | ✅ | 사용자 식별자 (소유권 확인) |
 
 #### Response (200 OK)
 
@@ -550,7 +616,7 @@ sequenceDiagram
 
 ---
 
-### 2.6 코디 추천 API
+### 2.5 코디 추천 API
 
 #### 개요
 
@@ -595,6 +661,19 @@ sequenceDiagram
     BE-->>FE: 최종 결과 표시
 ```
 
+#### URL 호출 예시
+
+```bash
+curl -X POST https://api-ai.example.com/v1/outfit/recommend \
+  -H "Content-Type: application/json" \
+  -H "X-API-Key: your-api-key" \
+  -d '{
+    "user_id": "user_12345",
+    "query": "내일 면접인데 깔끔하면서 너무 딱딱하지 않은 코디 추천해줘",
+    "session_id": null,
+    "weather": null
+  }'
+```
 
 #### Request
 
@@ -612,12 +691,12 @@ sequenceDiagram
 
 | 필드 | 타입 | 필수 | 설명 | 제약조건 |
 |------|------|:----:|------|----------|
-| `user_id` | string | o | 사용자 고유 식별자 | UUID 형식 |
-| `query` | string | o | 자연어 코디 요청 | 최소 2자, 최대 500자 |
-| `session_id` | string \| null | x | 멀티턴 대화 세션 ID | V2에서 활성화 |
-| `weather` | object \| null | x | 날씨 정보 | V2에서 활성화 |
-| `weather.temperature` | number | x | 기온 (섭씨) | -50 ~ 50 |
-| `weather.condition` | string | x | 날씨 상태 | sunny, cloudy, rainy, snowy |
+| `user_id` | string | ✅ | 사용자 고유 식별자 | UUID 형식 |
+| `query` | string | ✅ | 자연어 코디 요청 | 최소 2자, 최대 500자 |
+| `session_id` | string \| null | ❌ | 멀티턴 대화 세션 ID | V2에서 활성화 |
+| `weather` | object \| null | ❌ | 날씨 정보 | V2에서 활성화 |
+| `weather.temperature` | number | ❌ | 기온 (섭씨) | -50 ~ 50 |
+| `weather.condition` | string | ❌ | 날씨 상태 | sunny, cloudy, rainy, snowy |
 
 #### Response (200 OK)
 
@@ -706,7 +785,7 @@ sequenceDiagram
 
 ---
 
-### 2.7 쇼핑 검색 API
+### 2.6 쇼핑 검색 API
 
 #### 개요
 
@@ -732,7 +811,7 @@ sequenceDiagram
     BE->>AI: POST /v1/shopping/search
     
     AI->>LLM: 1. 쿼리 파싱 (자연어 → 필터 추출)
-    Note over LLM: "3만원 이하 무신사 크롭탑"→ price_max: 30000, brand: 무신사
+    Note over LLM: "3만원 이하 무신사 크롭탑"<br/>→ price_max: 30000, brand: 무신사
     LLM-->>AI: 검색 쿼리 + 필터 조건
     
     AI->>EMB: 2. 검색어 임베딩
@@ -748,6 +827,18 @@ sequenceDiagram
     BE-->>FE: 결과 표시
 ```
 
+#### URL 호출 예시
+
+```bash
+curl -X POST https://api-ai.example.com/v1/shopping/search \
+  -H "Content-Type: application/json" \
+  -H "X-API-Key: your-api-key" \
+  -d '{
+    "user_id": "user_12345",
+    "query": "3만원 이하 Y2K 감성 크롭탑 코디",
+    "session_id": null
+  }'
+```
 
 #### Request
 
@@ -761,9 +852,9 @@ sequenceDiagram
 
 | 필드 | 타입 | 필수 | 설명 | 제약조건 |
 |------|------|:----:|------|----------|
-| `user_id` | string | o | 사용자 고유 식별자 | UUID 형식 |
-| `query` | string | o | 자연어 검색어 (필터 포함 가능) | 최소 2자, 최대 500자 |
-| `session_id` | string \| null | x | 멀티턴 대화 세션 ID | V2에서 활성화 |
+| `user_id` | string | ✅ | 사용자 고유 식별자 | UUID 형식 |
+| `query` | string | ✅ | 자연어 검색어 (필터 포함 가능) | 최소 2자, 최대 500자 |
+| `session_id` | string \| null | ❌ | 멀티턴 대화 세션 ID | V2에서 활성화 |
 
 **참고**: 가격, 브랜드, 카테고리 등의 필터는 자연어 쿼리에서 LLM이 자동 파싱한다.
 
@@ -933,7 +1024,7 @@ sequenceDiagram
 
 #### 적용 API
 
-- `POST /v1/wardrobe/analyze` → `GET /v1/wardrobe/tasks/{taskId}`
+현재 V1에서는 Polling 방식 미적용. Callback 방식으로 대체.
 
 ### 3.3 Webhook (Callback) 방식
 
@@ -969,9 +1060,9 @@ sequenceDiagram
 | 방화벽 이슈 | 역방향 호출 필요 |
 | 실패 처리 복잡 | 콜백 실패 시 재시도 로직 필요 |
 
-#### 적용 시나리오
+#### 적용 API
 
-현재 V1에서는 미적용. V2에서 이미지 파이프라인에 적용 검토.
+- `POST /v1/wardrobe/analyze` (이미지 분석)
 
 ### 3.4 하이브리드 방식
 
@@ -1009,7 +1100,7 @@ sequenceDiagram
 | API | 방식 | 이유 |
 |-----|------|------|
 | `/v1/wardrobe/validate` | 동기 | 1~2초 소요, 즉시 결과 필요 |
-| `/v1/wardrobe/analyze` | Polling | 수십 초~수 분 소요, 진행률 표시 필요 |
+| `/v1/wardrobe/analyze` | Callback | 수십 초~수 분 소요, 완료 시 즉시 알림 필요 |
 | `/v1/wardrobe/embedding` | 동기 | ~200ms 소요 |
 | `/v1/wardrobe/{itemId}` | 동기 | ~50ms 소요 |
 | `/v1/outfit/recommend` | 동기 | 5~15초 소요, HTTP 타임아웃 내 처리 가능 |
@@ -1019,7 +1110,52 @@ sequenceDiagram
 
 ## 4. 시스템 내 AI 서버의 위치와 역할
 
-### 4.1 AI 서버의 역할
+### 4.1 시스템 아키텍처
+
+```
+┌─────────────────────────────────────────────────────────────────────────────┐
+│                              Client (Mobile/Web)                            │
+└─────────────────────────────────────────────────────────────────────────────┘
+                                       │
+                                       ▼
+┌─────────────────────────────────────────────────────────────────────────────┐
+│                           API Gateway / Load Balancer                       │
+└─────────────────────────────────────────────────────────────────────────────┘
+                                       │
+                    ┌──────────────────┴──────────────────┐
+                    ▼                                      ▼
+┌──────────────────────────────────┐    ┌──────────────────────────────────┐
+│      Spring Backend              │    │      AI Service (FastAPI)        │
+│      api.{domain}.com            │    │      api-ai.{domain}.com         │
+│                                  │    │                                  │
+│  • 사용자 인증/인가              │    │  • 이미지 검증 (어뷰징 체크)     │
+│  • 비즈니스 로직                 │◀──▶│  • 이미지 분석 (배경제거, 캡셔닝)│
+│  • RDB CRUD                      │    │  • 임베딩 생성/저장/삭제         │
+│  • API 조율 (Orchestration)      │    │  • 코디 추천 (LLM + 벡터검색)    │
+│                                  │    │  • 쇼핑 검색 (LLM + 벡터검색)    │
+└──────────────────────────────────┘    └──────────────────────────────────┘
+          │                                          │
+          ▼                                          ▼
+┌──────────────────────────────────┐    ┌──────────────────────────────────┐
+│         PostgreSQL (RDB)         │    │           Qdrant (VectorDB)      │
+│                                  │    │                                  │
+│  • 사용자 정보                   │    │  • wardrobe 컬렉션 (개인 옷장)   │
+│  • 옷 메타데이터                 │    │  • products 컬렉션 (상품 DB)     │
+│  • 코디 히스토리                 │    │                                  │
+└──────────────────────────────────┘    └──────────────────────────────────┘
+                                                     │
+                                                     ▼
+                                        ┌──────────────────────────────────┐
+                                        │       AI Models (RunPod GPU)     │
+                                        │                                  │
+                                        │  • Qwen-2.5-14B (의도파싱, 평가) │
+                                        │  • BLIP-2 (이미지분석, 캡셔닝)   │
+                                        │  • sentence-transformers (임베딩)│
+                                        │  • rembg (배경제거)              │
+                                        └──────────────────────────────────┘
+```
+
+### 4.2 AI 서버의 역할
 
 | 역할 | 설명 | 관련 API |
 |------|------|----------|
@@ -1029,7 +1165,7 @@ sequenceDiagram
 | **지능형 검색** | 자연어 → 벡터 검색 | `/v1/outfit/recommend`, `/v1/shopping/search` |
 | **코디 추론** | LLM 기반 코디 조합/평가 | `/v1/outfit/recommend`, `/v1/shopping/search` |
 
-### 4.2 책임 분리
+### 4.3 책임 분리
 
 | 구분 | Spring Backend | AI Service |
 |------|----------------|------------|
@@ -1040,16 +1176,198 @@ sequenceDiagram
 
 ---
 
-## 5. AI API 설계 시 고려해야 할 사항
+## 5. 연동 구조 요약 흐름
+
+### 5.1 옷 등록 전체 흐름
+
+```mermaid
+sequenceDiagram
+    participant User as 사용자
+    participant FE as Frontend
+    participant BE as Spring Backend
+    participant AI as AI Service
+    participant S3 as S3
+    participant RDB as PostgreSQL
+    participant VDB as Qdrant
+
+    User->>FE: 옷 사진 업로드
+    FE->>BE: 이미지 전송
+    BE->>S3: 원본 이미지 저장
+    S3-->>BE: 이미지 URL
+    
+    BE->>AI: POST /v1/wardrobe/validate
+    AI-->>BE: 검증 결과 (task_id)
+    
+    alt 검증 통과
+        BE->>AI: POST /v1/wardrobe/analyze (callback_url 포함)
+        AI-->>BE: 202 Accepted
+        
+        Note over AI: 백그라운드 분석 처리...
+        
+        AI->>BE: POST callback_url (분석 완료)
+        BE-->>AI: 200 OK
+        
+        BE->>FE: 분석 결과 (수정 가능)
+        User->>FE: 메타데이터 확인/수정
+        FE->>BE: 저장 요청
+        
+        BE->>RDB: 옷 정보 저장 (item_id 생성)
+        BE->>AI: POST /v1/wardrobe/embedding
+        AI->>VDB: 벡터 저장
+        AI-->>BE: indexed: true
+        
+        BE-->>FE: 등록 완료
+    else 검증 실패
+        BE-->>FE: 에러 메시지
+    end
+```
+
+### 5.2 코디 추천 전체 흐름
+
+```mermaid
+sequenceDiagram
+    participant User as 사용자
+    participant FE as Frontend
+    participant BE as Spring Backend
+    participant AI as AI Service
+    participant RDB as PostgreSQL
+    participant VDB as Qdrant
+
+    User->>FE: "면접 코디 추천해줘"
+    FE->>BE: 코디 요청
+    BE->>AI: POST /v1/outfit/recommend
+    
+    AI->>AI: 의도 파싱 (Qwen)
+    AI->>VDB: 벡터 검색 (user_id 필터)
+    VDB-->>AI: 후보 아이템
+    AI->>AI: 코디 조합/평가 (Qwen)
+    AI-->>BE: 코디 결과 (item_id 목록)
+    
+    BE->>RDB: item_id로 상세 정보 조회
+    RDB-->>BE: 옷 상세 정보
+    
+    BE-->>FE: 코디 + 옷 상세 정보
+    FE-->>User: 코디 표시
+```
+
+### 5.3 쇼핑 검색 전체 흐름
+
+```mermaid
+sequenceDiagram
+    participant User as 사용자
+    participant FE as Frontend
+    participant BE as Spring Backend
+    participant AI as AI Service
+    participant VDB as Qdrant
+
+    User->>FE: "Y2K 크롭탑 코디"
+    FE->>BE: 검색 요청
+    BE->>AI: POST /v1/shopping/search
+    
+    AI->>AI: 쿼리 파싱 (Qwen)
+    AI->>VDB: 상품 벡터 검색 (products)
+    VDB-->>AI: 후보 상품
+    AI->>AI: 코디 조합 (Qwen)
+    AI-->>BE: 코디 결과 (상품 정보 + 링크)
+    
+    BE-->>FE: 코디 + 구매 링크
+    FE-->>User: 결과 표시
+```
+
+---
+
+## 6. AI API 설계 시 고려해야 할 사항
 
 | 항목 | 고려 사항 | 개선 방향 및 대응 전략 |
 |------|-----------|------------------------|
-| **서비스 내 역할** | AI 서버는 추론 전용 마이크로서비스로, Spring Backend가 전체 요청 흐름을 제어함 | - AI 서비스 직접 호출 불가 (Backend 경유) <br> - 입력/출력 JSON 스키마 명확히 정의  <br> - 엔드포인트별 역할 분리 (검증/분석/추천)  |
-| **LLM 추론 지연** | Qwen-2.5-14B 의도 파싱 및 코디 평가 시 평균 3~10초 소요 | - 이미지 분석은 비동기 + Polling 처리 <br> - 코디 추천/쇼핑 검색은 동기 처리 (15초 내 응답)  <br> - 단계별 타임아웃 설정 (LLM 10초, Qdrant 5초)  |
-| **동시 요청 처리** | RunPod GPU 리소스 제한으로 병렬 추론에 한계 있음 | - Uvicorn worker 수 조정 <br> - 이미지 분석은 큐 기반 순차 처리  <br> - 동일 쿼리 임베딩 캐시 적용 (V2) |
-| **모델 로딩 시간** | RunPod 서버리스 GPU 콜드스타트 시 10~30초 지연 발생 | - 모델 preload (서버 시작 시 로딩)  <br> - sentence-transformers CPU 상시 로딩 <br> - warm-up 엔드포인트 도입 (V2) |
-| **API 경량화 및 표준화** | 추론 요청은 경량화하고, 응답 포맷은 일관되게 유지 필요 | - 입력 필드 최소화 (user_id, query 중심) <br> - 응답 JSON 스키마 표준화  <br> - 공통 에러 응답 포맷 정의  |
+| **서비스 내 역할** | AI 서버는 추론 전용 마이크로서비스로, Spring Backend가 전체 요청 흐름을 제어함 | - AI 서비스 직접 호출 불가 (Backend 경유) ✅ <br> - 입력/출력 JSON 스키마 명확히 정의 ✅ <br> - 엔드포인트별 역할 분리 (검증/분석/추천) ✅ |
+| **LLM 추론 지연** | Qwen-2.5-14B 의도 파싱 및 코디 평가 시 평균 3~10초 소요 | - 이미지 분석은 비동기 + Callback 처리 ✅ <br> - 코디 추천/쇼핑 검색은 동기 처리 (15초 내 응답) ✅ <br> - 단계별 타임아웃 설정 (LLM 10초, Qdrant 5초) ✅ |
+| **동시 요청 처리** | RunPod GPU 리소스 제한으로 병렬 추론에 한계 있음 | - Uvicorn worker 수 조정 <br> - 이미지 분석은 큐 기반 순차 처리 ✅ <br> - Callback 재시도 로직 구현 ✅ <br> - 동일 쿼리 임베딩 캐시 적용 (V2) |
+| **모델 로딩 시간** | RunPod 서버리스 GPU 콜드스타트 시 10~30초 지연 발생 | - 모델 preload (서버 시작 시 로딩) ✅ <br> - sentence-transformers CPU 상시 로딩 ✅ <br> - warm-up 엔드포인트 도입 (V2) |
+| **API 경량화 및 표준화** | 추론 요청은 경량화하고, 응답 포맷은 일관되게 유지 필요 | - 입력 필드 최소화 (user_id, query 중심) ✅ <br> - 응답 JSON 스키마 표준화 ✅ <br> - 공통 에러 응답 포맷 정의 ✅ |
+| **에러 처리 전략** | LLM/GPU/VectorDB 등 외부 의존성 장애 대응 필요 | - Graceful Degradation (이미지 합성 실패 → null) ✅ <br> - Retry with Backoff (RunPod 호출) <br> - 명확한 에러 코드 분류 (400/422/500/503) ✅ |
+| **비용 최적화** | RunPod GPU 비용 + 학교 지원금 제약 | - sentence-transformers CPU 처리 (무료) ✅ <br> - BLIP-2, Qwen은 RunPod GPU (지원금) ✅ <br> - 불필요한 LLM 호출 최소화 ✅ |
+| **보안** | 사용자 데이터 보호 및 무단 접근 방지 | - API Key 인증 (X-API-Key 헤더) ✅ <br> - user_id 기반 데이터 격리 ✅ <br> - Pydantic 입력 검증 ✅ |
+| **확장성** | 사용자 증가 및 데이터 증가 대응 | - FastAPI Stateless 설계 (수평 확장 가능) ✅ <br> - Qdrant 샤딩 지원 (V2) <br> - 모듈별 독립 배포 가능 구조 ✅ |
+| **모니터링** | 서비스 상태 및 성능 추적 필요 | - 응답 시간 로깅 (P50, P95) <br> - 에러율 추적 <br> - Qdrant 검색 성능 모니터링 |
 
+---
 
-cold start 해결 위한 API 추가예정
-webhook으로 변경 예정
+## 7. 부록
+
+### 7.1 공통 에러 응답 형식
+
+```json
+{
+  "success": false,
+  "error": {
+    "code": "ERROR_CODE",
+    "detail": "상세 에러 메시지"
+  }
+}
+```
+
+### 7.2 공통 에러 코드
+
+| HTTP | 코드 | 설명 |
+|:----:|------|------|
+| 400 | `INVALID_REQUEST` | 잘못된 요청 형식 |
+| 401 | `UNAUTHORIZED` | 인증 필요 |
+| 403 | `FORBIDDEN` | 권한 없음 |
+| 404 | `NOT_FOUND` | 리소스 없음 |
+| 409 | `ALREADY_PROCESSING` | 중복 요청 |
+| 422 | `UNPROCESSABLE_ENTITY` | 처리 불가 (비즈니스 로직) |
+| 429 | `RATE_LIMIT_EXCEEDED` | 요청 한도 초과 |
+| 500 | `INTERNAL_ERROR` | 서버 내부 에러 |
+| 503 | `SERVICE_UNAVAILABLE` | 서비스 불가 |
+
+### 7.3 Callback 처리 가이드
+
+#### Spring Backend Callback 엔드포인트 예시
+
+```java
+@RestController
+@RequestMapping("/callback/wardrobe")
+public class WardrobeCallbackController {
+
+    @PostMapping("/analyze")
+    public ResponseEntity<Void> handleAnalyzeCallback(
+            @RequestBody AnalyzeCallbackRequest request) {
+        
+        if ("COMPLETED".equals(request.getStatus())) {
+            // 분석 완료 처리
+            wardrobeService.processAnalyzeResult(request.getTaskId(), request.getResults());
+        } else if ("FAILED".equals(request.getStatus())) {
+            // 실패 처리
+            wardrobeService.handleAnalyzeFailure(request.getTaskId(), request.getError());
+        }
+        
+        return ResponseEntity.ok().build();
+    }
+}
+```
+
+#### Callback 실패 대응
+
+| 상황 | 대응 |
+|------|------|
+| Callback 타임아웃 | AI 서비스에서 최대 3회 재시도 (exponential backoff) |
+| Callback 5xx 응답 | 재시도 후에도 실패 시 작업 상태를 CALLBACK_FAILED로 변경 |
+| Callback URL 오류 | 즉시 실패 처리, 재시도 없음 |
+
+### 7.4 지원 카테고리 목록
+
+| 카테고리 | 설명 |
+|----------|------|
+| 상의 | 티셔츠, 셔츠, 니트, 블라우스 등 |
+| 하의 | 바지, 스커트, 청바지 등 |
+| 아우터 | 자켓, 코트, 패딩 등 |
+| 원피스 | 원피스, 점프수트 등 |
+| 신발 | 운동화, 구두, 샌들 등 |
+| 악세사리 | 가방, 모자, 목걸이 등 |
+
+### 7.5 변경 이력
+
+| 날짜 | 버전 | 변경 내용 |
+|------|------|-----------|
+| 2026-01-09 | V1.0 | 초안 작성 |
