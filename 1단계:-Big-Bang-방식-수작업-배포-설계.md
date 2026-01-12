@@ -1063,3 +1063,234 @@ tail -f /opt/klosetlab-app/logs/application.log
 tail -f /var/log/nginx/access.log
 tail -f /var/log/nginx/error.log
 ```
+
+# 4단계 : 어떤 웹서버를 선택할 것인가
+
+저희는 현재 소규모 팀원, 소규모 자원으로 빠르게 배포를 진행하기 위해 단일 인스턴스 내에 모든 애플리케이션을 띄우는 빅뱅 배포를 선택했습니다. 이러한 특성을 생각해보면, 저희에게 웹서버를 선택한 중요한 기준은 3가지입니다.
+
+1. 리소스 차지율
+    - 단일 인스턴스 내 배포이므로, 웹서버는 최대한 리소스를 적게 먹어야 합니다. 저희의 메인 애플리케이션은 웹서버가 아니라 SpringBoot 입니다.
+2. 운영 복잡도
+    - 소규모 팀원이 쉽게 운영할 수 있어야 합니다.
+3. 안정성
+    - 소규모 팀원만 존재하기 때문에, 문제가 발생했을 때 문제 해결할 인력 자체가 부족합니다.
+    - 문제 해결하는 것보다, 서비스 확장을 위한 비즈니스 관련 인력 분배가 더 중요합니다.
+
+저희는 이 3가지 기준을 순차적으로 적용하여 다양한 웹서버 후보군을 평가했습니다.
+
+### 1순위 기준: 리소스 효율성
+
+**평가 대상**: Apache, Nginx, Lighttpd, Caddy, Traefik
+
+단일 인스턴스 환경에서 메모리와 CPU는 제로섬 게임입니다. 웹서버가 소비하는 리소스는 곧 Spring Boot와 MySQL이 사용할 수 없는 리소스가 됩니다. 따라서 이 기준을 가장 우선적으로 적용했습니다.
+
+**1.1 메모리 사용량 비교 (리버스 프록시 모드, 100 동시 접속 기준)**
+
+| **웹서버** | **베이스 메모리** | **동시 접속당** | **100명 접속 시 합계 메모리** | **결과** |
+| --- | --- | --- | --- | --- |
+| Apache (prefork MPM) | 100MB | ~15MB | ~1,500MB | 탈락 |
+| Apache (event MPM) | 50MB | ~2MB | **~250MB** | **합격** |
+| **Nginx** | 30MB | ~2MB | **~230MB** | **합격** |
+| Lighttpd | 20MB | ~1.5MB | **~180MB** | **합격** |
+| Caddy | 80MB | ~5MB | ~580MB | 탈락 |
+| Traefik | 120MB | ~3.4MB | ~460MB | 탈락 |
+
+**탈락 사유:**
+
+- **Caddy**: Nginx 대비 2.5배 메모리 사용량. Spring Boot와 MySQL이 공유할 메모리가 부족합니다.
+- **Traefik**: 쿠버네티스 환경에 최적화되어 있으며, 단일 인스턴스에서는 불필요한 오버헤드가 발생합니다.
+- **Apache (prefork MPM)**: 동시 접속당 15MB 사용으로, 100명 동시 접속 시 이미 1.5GB를 소비합니다.
+
+**1.2 CPU 사용량 비교 (정적 파일 서빙, React 빌드 결과물)**
+
+- 결론부터 말하면, CPU 사용량은 지금 단계에서는 고려하지 않아도 됩니다
+    - 이유 1. 현재 CPU 효율이 가장 낮다고 평가받는 Apache를 고려해도 CPU는 충분히 남는다
+    - 이유 2. t3.medium 기준 CPU 병목이 나타나기 전에 네트워크 병목이 발생한다
+
+- 현재 피크 동시 사용자 50명 / 페이지 체류 시간 10초 / 한 페이지 당 정적 파일 5개 요청 가정
+    - 필요 RPS = (동시 사용자 × 페이지당 파일 수) / 체류 시간
+    - = (50 × 5) / 10
+    - = 25 req/s
+
+- Apache의 2MB 파일 RPS
+    - ~200req/s
+
+- 900개 요청을 처리할 수 있는데 25개의 요청만 처리하면 되므로, CPU는 충분히 남는다는 것을 알 수 있다.
+
+- t3.medium 네트워크 대역폭:
+    - baseline : 256MB/s
+        - 2MB 파일 기준 최대 처리량:
+        - 256MB/s ÷ 2MB = 약 125 req/s
+
+- 웹서버가 RPS를 처리하기 전에, 네트워크 대역폭에서 병목 지점이 발생(900 < 125 이므로)하므로 웹서버의 CPU 사용량은 생각하지 않아도 됩니다.
+
+즉, CPU 사용량은 고려 대상에서 제외해도 됩니다.
+
+[참고사항]
+
+- 정적 파일 :
+    - 백분율 90에 해당하는 페이지 크키 : 약 10MB
+    - 프로젝트 예상 페이지 크기 : 2MB
+- RPS : 초당 처리할 수 있는 요청 수
+    - 1초 동안 확보 가능한 총 CPU 시간(예산) / 요청 1개당 필요한 CPU 시간 (비용)
+    - 현재 2코어 사용
+- 동시 접속자 수 =  1명의 평균 응답 시간 * RPS
+
+**1순위 기준 결과:**
+
+- **합격**: Nginx, Lighttpd, Apache (event MPM)
+- **탈락**: Caddy, Traefik, Apache (prefork)
+
+### 2순위 기준: 운영 복잡도 (Learning Curve & Time to Production)
+
+**평가 대상**: Nginx, Lighttpd, Apache (event MPM)
+
+소규모 팀이 빠르게 배포해야 합니다. 웹서버 설정에 과도한 시간을 소비할 수 없으며, 문제 발생 시 빠르게 검색해서 30분 안에 해결할 수 있어야 합니다.
+
+**2-1. 커뮤니티 지원 규모**
+
+- 아래의 결과는 stackoverflow의 tag 검색을 통해 이루어졌습니다
+- apache의 경우, apache-kafka와 같은 다른 검색어가 들어갈 수 있음을 유의해야 합니다.
+
+| **웹서버** | **StackOverflow 질문** | **공식 문서** | **커뮤니티 활동도** |
+| --- | --- | --- | --- |
+| **Nginx** | ~50,000개 | 명확한 예제 중심 | 매우 활발 |
+| Apache | ~80,000개 | 방대하지만 복잡 | 중간 (레거시 중심) |
+| Lighttpd | ~2,500개 | 부족하고 outdated | 저조 |
+
+**2-2. 설정 복잡도 (리버스 프록시 + 정적 파일 서빙)**
+
+**Nginx 설정:**
+
+```yaml
+textserver {
+    listen 80;
+    
+    # React 정적 파일
+    location / {
+        root /var/www/react;
+        try_files $uri /index.html;
+    }
+    
+    # Spring Boot API
+    location /api {
+        proxy_pass http://localhost:8080;
+    }
+}
+```
+
+→ **10줄, 5분 설정**
+
+**Apache (event MPM) 설정:**
+
+```yaml
+text<VirtualHost *:80>
+    DocumentRoot /var/www/react
+    
+    <Directory /var/www/react>
+        Options -Indexes +FollowSymLinks
+        AllowOverride All
+        Require all granted
+    </Directory>
+    
+    ProxyPreserveHost On
+    ProxyPass /api http://localhost:8080/api
+    ProxyPassReverse /api http://localhost:8080/api
+    
+    <IfModule mod_rewrite.c>
+        RewriteEngine On
+        RewriteRule ^index\.html$ - [L]
+        RewriteCond %{REQUEST_FILENAME} !-f
+        RewriteCond %{REQUEST_FILENAME} !-d
+        RewriteRule . /index.html [L]
+    </IfModule>
+</VirtualHost>
+```
+
+→ **20줄, 필요한 모듈 파악 및 활성화 필요, 30분 설정**
+
+**Lighttpd 설정:**
+
+- 문서가 부족하고 설정 방법 찾기 어려움
+- 리버스 프록시 설정이 Nginx보다 복잡
+- React SPA 라우팅 설정 레퍼런스 부족
+
+**2순위 기준 결과:**
+
+- **합격**: Nginx
+- **탈락**: Apache (event MPM) - 설정 복잡도가 높고 모듈 관리 필요
+- **탈락**: Lighttpd - 커뮤니티가 작아서 문제 해결 어려움
+
+### 3순위 기준: 안정성
+
+**평가 대상**: Nginx 
+
+웹서버의 안정성은 아래와 같은 이유로 중요합니다.
+
+1. 소규모 팀에서는 문제를 해결할 인력이 부족하다.
+2. 서비스 성장 시기에 초기 사용자의 서비스 실 사용 경험이 중요하다. (잠재 고객을 끌어오는 역할을 할 수도 있고, 헤비 유저가 될 수도 있다)
+
+참고로, 만약 2순위까지 여러 후보가 남았다면 이 기준에서 최종 선택을 하게 됩니다.
+
+하지만 현재 nginx밖에 남지 않았으므로, 전체적으로 안정성에 대해 살펴보겠습니다.
+
+3-1. 과부하 상황에서의 가용성
+
+| **웹서버** | **동작 방식** | **과부하 시 대응 방식** | **결과** |
+| --- | --- | --- | --- |
+| **Apache (Prefork MPM)** | **1 요청 = 1 프로세스**
+새 요청마다 Apache 프로세스 전체를 복제프로세스당 15MB 메모리 | **리소스 고갈로 멈춤**
+- 256개 제한 도달 시 새 요청 받을 수 없음
+- 대기 큐만 쌓이고 응답 없음
+- 메모리 폭식 (200개 = 3GB) | 서버 정지, 재시작 필요 |
+| **Apache (Event MPM)** | **1 프로세스 = N 스레드**
+프로세스 내에서 스레드로 요청 처리Keep-Alive 효율 개선 | **리소스 고갈 (느림)**
+- 400개 제한 도달 시 대기
+- Prefork보다 낫지만 여전히 제한적
+- 기본 설정으론 중부하도 실패 | 느려지다 멈춤 |
+| **Nginx** | **Event-Driven 비동기**
+1 Worker = 수천 개 연결 동시 처리
+모든 작업을 이벤트로 처리 (블로킹 없음) | **Fail-Fast (즉시 거부)**
+- worker_connections 제한 도달 시 즉시 거부
+- Connection Refused 반환- 수락한 요청은 빠르게 처리 (2ms) | **99.99% 가용성 유지** |
+| **Lighttpd** | **Event-Driven + Thread Pool**
+Event Loop로 연결 관리파일 읽기는 Thread Pool (64개) | **Thread 고갈로 멈춤**
+- 64개 스레드 모두 사용 시 대기- 대기 시간 4초 초과 → 타임아웃- 극한 상황에서 연결 실패 |  타임아웃, 테스트 실패 |
+| **Caddy** | **Goroutine 기반**
+1 요청 = 1 Goroutine 생성Go Runtime이 자동 관리 | **Fail-Slow (모두 받고 죽음)**
+- 제한 없이 모든 요청 수락- 메모리 1GB까지 폭발- GC 발동 → 모든 게 느려짐 (1228ms)- Spring Boot까지 연쇄 장애 | 42% 가용성, 시스템 다운 |
+| **Traefik** | **Goroutine 기반**
+Caddy와 동일 (Go 언어)K8s 연동 기능 추가 | **Fail-Slow**
+Caddy와 동일한 GC 문제- 더 많은 메모리 사용 (서비스 디스커버리)- 단일 인스턴스에는 오버헤드 | 메모리 2배, 단일 서버 부적합 |
+
+**Nginx의 과부하 대응 메커니즘:**
+
+Nginx는 과부하 상황에서 우아한 성능 저하(Graceful Degradation)를 구현합니다.
+
+1. **요청 수락 제한**: **`worker_connections`** 설정으로 처리 가능한 최대 연결 수를 명시적으로 제한
+2. **즉시 거부**: 제한을 초과하는 요청은 TCP 레벨에서 connection refused를 반환
+3. **기존 연결 보호**: 이미 받은 요청은 끝까지 처리
+4. **시스템 리소스 보호**: 메모리 사용량이 일정하게 유지되어 Spring Boot, MySQL 영향 최소화
+5. **빠른 감지**: 명확한 에러 신호로 모니터링 알람이 즉시 발동
+
+**3순위 기준 결과:**
+
+- **Nginx**: 모든 평가 항목 최상위
+
+### Nginx 최종 선택 근거
+
+1. **리소스 차지율**: Nginx는 메모리 230MB로 Spring Boot와 MySQL을 위한 충분한 리소스를 남깁니다.
+2. **운영 복잡도**: 문제 발생 시 빠르게 해결 가능한 광대한 커뮤니티를 보유하고 있습니다.
+3. **장애 대응력**: 빅뱅 배포 후 예상치 못한 트래픽 급증 시, Nginx는 부분 실패로 서비스를 지탱할 수 있습니다. 인력이 부족한 팀에서 "서비스 계속 동작"은 매우 중요합니다.
+
+참고자료
+
+- [https://linuxconfig.org/ultimate-web-server-benchmark-apache-nginx-litespeed-openlitespeed-caddy-lighttpd-compared](https://linuxconfig.org/ultimate-web-server-benchmark-apache-nginx-litespeed-openlitespeed-caddy-lighttpd-compared)
+
+---
+
+- 실제로 웹서버의 성능을 평가할 때 저렇게 RPS로 평가하나요? 아니면 그냥 부하테스트 해서 동시접속자 몇 명 들어갈 수 있는지 평가하나요?
+- 웹서버 성능 평가 지표는 정적 파일을 얼마나 잘 서빙하냐? → CPU를 얼마나 효율적으로 사용하냐 → 그래서 RPS가 어떻게 되는데? → RPS를 계산하기 위해 정적 파일 크기, 응답 시간, … 등을 고려하나요?
+
+
+
