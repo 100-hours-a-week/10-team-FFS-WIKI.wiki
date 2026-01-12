@@ -530,41 +530,33 @@ sequenceDiagram
 ```json
 {
   "query_summary": "면접에 어울리는 세미포멀 코디입니다",
-  "fallback_notice": null,
   "outfits": [
     {
       "outfit_id": "outfit_001",
+      "description": "네이비 블레이저와 슬랙스로 구성한 정돈된 느낌의 코디",
+      "fallback_notice": null,
       "items": [
         { "item_id": "cloth_123" },
         { "item_id": "cloth_456" },
         { "item_id": "cloth_789" }
       ],
       "image_url": "https://s3.example.com/outfits/outfit_001.png"
+    },
+    {
+      "outfit_id": "outfit_002",
+      "description": "니트와 면바지로 구성한 편안하면서 깔끔한 코디",
+      "fallback_notice": "정장 바지가 없어서 면바지로 대체했어요",
+      "items": [
+        { "item_id": "cloth_234" },
+        { "item_id": "cloth_567" }
+      ],
+      "image_url": "https://s3.example.com/outfits/outfit_002.png"
     }
   ],
   "session_id": null
 }
 ```
 
-#### Response (200 OK) (옷장에 옷이 코디하기에 부족한 경우)
-```json
-{
-  "query_summary": "면접에 어울리는 세미포멀 코디입니다",
-  "fallback_notice": "정장 바지가 없어서 슬랙스로 대체했어요",
-  "outfits": [
-    {
-      "outfit_id": "outfit_001",
-      "items": [
-        { "item_id": "cloth_123" },
-        { "item_id": "cloth_456" },
-        { "item_id": "cloth_789" }
-      ],
-      "image_url": "https://s3.example.com/outfits/outfit_001.png"
-    }
-  ],
-  "session_id": null
-}
-```
 
 필드 | 타입 | 설명
 -- | -- | --
