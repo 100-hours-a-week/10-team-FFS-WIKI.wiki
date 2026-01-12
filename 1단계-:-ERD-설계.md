@@ -8,7 +8,7 @@
 <br><br>
 
 ### 테이블 정의서
-링크 : https://www.notion.so/2e1e5eff95288065858ffcc2b1da3014?source=copy_link
+링크 : https://github.com/100-hours-a-week/10-team-FFS-WIKI/wiki/%ED%85%8C%EC%9D%B4%EB%B8%94-%EC%A0%95%EC%9D%98%EC%84%9C
 
 ### 고민한 지점들과 결정사항 문서
 설계 과정에서 고민했던 부분들과 결정을 문서화 했습니다.
