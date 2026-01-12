@@ -603,8 +603,134 @@ sequenceDiagram
 ---
 
 ## 4. 통신 방식 비교 및 프로젝트 적용
+### 4.1 개요
 
-### 4.1 Polling 방식 선정 이유
+AI 모델 추론은 수 초에서 수십 초가 소요될 수 있어, 통신 방식 선택이 중요하다.
+
+| 방식 | 설명 | 적합한 경우 |
+|------|------|-------------|
+| **동기 (Sync)** | 요청 후 응답까지 대기 | 짧은 처리 시간 (~수 초) |
+| **Polling** | 클라이언트가 주기적으로 상태 조회 | 긴 처리 시간, 단순 구현 |
+| **Webhook (Callback)** | 서버가 완료 시 클라이언트에 알림 | 긴 처리 시간, 실시간성 필요 |
+| **하이브리드** | 상황에 따라 혼합 사용 | 다양한 처리 시간 |
+
+### 4.2 Polling 방식
+
+```mermaid
+sequenceDiagram
+    participant Client
+    participant Server
+    participant Worker
+    Client->>Server: POST /start-task
+    Server->>Worker: 작업 큐에 추가
+    Server-->>Client: 202 Accepted (task_id)
+    
+    loop 5초 간격
+        Client->>Server: GET /tasks/{task_id}
+        alt 처리 중
+            Server-->>Client: status: PROCESSING
+        else 완료
+            Server-->>Client: status: COMPLETED + result
+        end
+    end
+```
+
+#### 장점
+
+| 장점 | 설명 |
+|------|------|
+| 구현 단순 | 클라이언트가 HTTP GET만 반복 |
+| 방화벽 친화적 | 단방향 통신 (Client → Server) |
+| 상태 확인 용이 | 언제든 진행률 조회 가능 |
+| 연결 유지 불필요 | 네트워크 끊김에 강함 |
+
+#### 단점
+
+| 단점 | 설명 |
+|------|------|
+| 불필요한 요청 | 완료 전까지 반복 호출 |
+| 지연 발생 | Polling 간격만큼 지연 |
+| 서버 부하 | 다수 클라이언트 시 부하 증가 |
+
+
+### 4.3 Webhook (Callback) 방식
+
+```mermaid
+sequenceDiagram
+    participant Client
+    participant Server
+    participant Worker
+    Client->>Server: POST /start-task (callback_url 포함)
+    Server->>Worker: 작업 큐에 추가
+    Server-->>Client: 202 Accepted (task_id)
+    
+    Note over Worker: 백그라운드 처리 중...
+    
+    Worker->>Client: POST callback_url (result)
+    Client-->>Worker: 200 OK
+```
+
+#### 장점
+
+| 장점 | 설명 |
+|------|------|
+| 즉시 알림 | 완료 즉시 결과 전달 |
+| 효율적 | 불필요한 Polling 없음 |
+| 실시간성 | 최소 지연 |
+
+#### 단점
+
+| 단점 | 설명 |
+|------|------|
+| 클라이언트 엔드포인트 필요 | 콜백 받을 서버 필요 |
+| 방화벽 이슈 | 역방향 호출 필요 |
+| 실패 처리 복잡 | 콜백 실패 시 재시도 로직 필요 |
+
+
+### 4.4 하이브리드 방식
+
+```mermaid
+sequenceDiagram
+    participant Client
+    participant Server
+    participant Worker
+    Client->>Server: POST /start-task
+    Server->>Worker: 작업 큐에 추가
+    Server-->>Client: 202 Accepted (task_id)
+    
+    par Polling (백업)
+        loop 10초 간격
+            Client->>Server: GET /tasks/{task_id}
+            Server-->>Client: status
+        end
+    and Webhook (우선)
+        Worker->>Client: POST callback_url (result)
+        Client-->>Worker: 200 OK
+    end
+```
+
+#### 장점
+
+| 장점 | 설명 |
+|------|------|
+| 안정성 | Webhook 실패 시 Polling으로 백업 |
+| 실시간성 | Webhook으로 즉시 알림 |
+| 유연성 | 클라이언트 환경에 따라 선택 |
+
+### 4.5 본 프로젝트 적용
+
+| API | 방식 | 이유 |
+|-----|------|------|
+| `/v1/wardrobe/validate` | 동기 | 1~2초 소요, 즉시 결과 필요 |
+| `/v1/wardrobe/analyze` | Polling | 수십 초~수 분 소요, 진행률 표시 필요 |
+| `/v1/wardrobe/embedding` | 동기 | ~200ms 소요 |
+| `/v1/wardrobe/{itemId}` | 동기 | ~50ms 소요 |
+| `/v1/outfit/recommend` | 동기 | 5~15초 소요, HTTP 타임아웃 내 처리 가능 |
+| `/v1/shopping/search` | 동기 | 3~10초 소요, HTTP 타임아웃 내 처리 가능 |
+
+---
+
+### 4.6 Polling 방식 선정 이유
 
 본 기능은 비동기 작업의 처리 상태를 사용자에게 전달하는 것이 목적이며, 초단위 이하의 실시간성이 필수 요구사항은 아니었습니다. 사용자는 작업 완료 여부를 확인하는 수준의 응답을 기대하므로, 일정 주기의 상태 확인으로도 충분한 사용자 경험을 제공할 수 있다고 판단했습니다.
 
