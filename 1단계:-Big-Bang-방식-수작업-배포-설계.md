@@ -1236,32 +1236,38 @@ text<VirtualHost *:80>
 
 3-1. 과부하 상황에서의 가용성
 
-| **웹서버** | **동작 방식** | **과부하 시 대응 방식** | **결과** |
-| --- | --- | --- | --- |
-| **Apache (Prefork MPM)** | **1 요청 = 1 프로세스**
-새 요청마다 Apache 프로세스 전체를 복제프로세스당 15MB 메모리 | **리소스 고갈로 멈춤**
-- 256개 제한 도달 시 새 요청 받을 수 없음
-- 대기 큐만 쌓이고 응답 없음
-- 메모리 폭식 (200개 = 3GB) | 서버 정지, 재시작 필요 |
-| **Apache (Event MPM)** | **1 프로세스 = N 스레드**
-프로세스 내에서 스레드로 요청 처리Keep-Alive 효율 개선 | **리소스 고갈 (느림)**
-- 400개 제한 도달 시 대기
-- Prefork보다 낫지만 여전히 제한적
-- 기본 설정으론 중부하도 실패 | 느려지다 멈춤 |
-| **Nginx** | **Event-Driven 비동기**
+
+웹서버 | 동작 방식 | 과부하 시 대응 방식 | 결과
+-- | -- | -- | --
+Apache (Prefork MPM) | 1 요청 = 1 프로세스 |   |  
+새 요청마다 Apache 프로세스 전체를 복제프로세스당 15MB 메모리 | 리소스 고갈로 멈춤 |   |  
+
+
+<ul>
+<li>256개 제한 도달 시 새 요청 받을 수 없음</li>
+<li>대기 큐만 쌓이고 응답 없음</li>
+<li>메모리 폭식 (200개 = 3GB) | 서버 정지, 재시작 필요 |
+| <strong>Apache (Event MPM)</strong> | <strong>1 프로세스 = N 스레드</strong>
+프로세스 내에서 스레드로 요청 처리Keep-Alive 효율 개선 | <strong>리소스 고갈 (느림)</strong></li>
+<li>400개 제한 도달 시 대기</li>
+<li>Prefork보다 낫지만 여전히 제한적</li>
+<li>기본 설정으론 중부하도 실패 | 느려지다 멈춤 |
+| <strong>Nginx</strong> | <strong>Event-Driven 비동기</strong>
 1 Worker = 수천 개 연결 동시 처리
-모든 작업을 이벤트로 처리 (블로킹 없음) | **Fail-Fast (즉시 거부)**
-- worker_connections 제한 도달 시 즉시 거부
-- Connection Refused 반환- 수락한 요청은 빠르게 처리 (2ms) | **99.99% 가용성 유지** |
-| **Lighttpd** | **Event-Driven + Thread Pool**
-Event Loop로 연결 관리파일 읽기는 Thread Pool (64개) | **Thread 고갈로 멈춤**
-- 64개 스레드 모두 사용 시 대기- 대기 시간 4초 초과 → 타임아웃- 극한 상황에서 연결 실패 |  타임아웃, 테스트 실패 |
-| **Caddy** | **Goroutine 기반**
-1 요청 = 1 Goroutine 생성Go Runtime이 자동 관리 | **Fail-Slow (모두 받고 죽음)**
-- 제한 없이 모든 요청 수락- 메모리 1GB까지 폭발- GC 발동 → 모든 게 느려짐 (1228ms)- Spring Boot까지 연쇄 장애 | 42% 가용성, 시스템 다운 |
-| **Traefik** | **Goroutine 기반**
-Caddy와 동일 (Go 언어)K8s 연동 기능 추가 | **Fail-Slow**
-Caddy와 동일한 GC 문제- 더 많은 메모리 사용 (서비스 디스커버리)- 단일 인스턴스에는 오버헤드 | 메모리 2배, 단일 서버 부적합 |
+모든 작업을 이벤트로 처리 (블로킹 없음) | <strong>Fail-Fast (즉시 거부)</strong></li>
+<li>worker_connections 제한 도달 시 즉시 거부</li>
+<li>Connection Refused 반환- 수락한 요청은 빠르게 처리 (2ms) | <strong>99.99% 가용성 유지</strong> |
+| <strong>Lighttpd</strong> | <strong>Event-Driven + Thread Pool</strong>
+Event Loop로 연결 관리파일 읽기는 Thread Pool (64개) | <strong>Thread 고갈로 멈춤</strong></li>
+<li>64개 스레드 모두 사용 시 대기- 대기 시간 4초 초과 → 타임아웃- 극한 상황에서 연결 실패 |  타임아웃, 테스트 실패 |
+| <strong>Caddy</strong> | <strong>Goroutine 기반</strong>
+1 요청 = 1 Goroutine 생성Go Runtime이 자동 관리 | <strong>Fail-Slow (모두 받고 죽음)</strong></li>
+<li>제한 없이 모든 요청 수락- 메모리 1GB까지 폭발- GC 발동 → 모든 게 느려짐 (1228ms)- Spring Boot까지 연쇄 장애 | 42% 가용성, 시스템 다운 |
+| <strong>Traefik</strong> | <strong>Goroutine 기반</strong>
+Caddy와 동일 (Go 언어)K8s 연동 기능 추가 | <strong>Fail-Slow</strong>
+Caddy와 동일한 GC 문제- 더 많은 메모리 사용 (서비스 디스커버리)- 단일 인스턴스에는 오버헤드 | 메모리 2배, 단일 서버 부적합 |</li>
+</ul>
+<!-- notionvc: 63739530-39e7-4d82-8957-4bfb8a5136c7 -->
 
 **Nginx의 과부하 대응 메커니즘:**
 
