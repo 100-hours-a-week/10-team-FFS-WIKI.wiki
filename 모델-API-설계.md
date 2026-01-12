@@ -522,7 +522,8 @@ sequenceDiagram
   "weather": {
     "temperature": 15,
     "condition": "sunny"
-  }
+  },
+  "image_url": "https://s3.example.com/outfits/outfit_001.png"
 }
 ```
 
