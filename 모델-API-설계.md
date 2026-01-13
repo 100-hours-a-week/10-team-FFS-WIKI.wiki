@@ -333,6 +333,63 @@ sequenceDiagram
 ```json
 {
   "task_id": "01ARZ3NDEKTSV4RRFFQ69G5FAV",
+  "status": "PROCESSING",
+  "meta": {
+    "total": 7,
+    "completed": 3,
+    "processing": 4,
+    "is_finished": false
+  },
+  "results": [
+    {
+        "taskId" : "01ARZ3NDEKTSV4RRFFQ69G5FAV",
+        "origin_url": "<https://s3.example.com/temp/image1.jpg>",
+        "status": "COMPLETED",
+        "progress": {
+            "background_removal": "DONE",
+            "analysis": "DONE"
+        },
+        "background_removal" : {
+            "imageKey": "uploads/user_12345/image1.jpg"
+        },
+        "analysis": {
+            "attributes": {
+                "category": "상의",
+                "color": ["빨강"],
+                "material": ["니트"],
+                "style_tags": ["캐주얼", "따뜻한"]
+            }
+        }
+    },
+    {
+        "taskId" : "01ARZ3NDEKTSV4RRFFQ69G5FAV",
+        "origin_url": "<https://s3.example.com/temp/image5.jpg>",
+        "status": "PROCESSING",
+        "progress": {
+            "background_removal": "IN_PROGRESS",
+            "analysis": "IN_PROGRESS"
+        }
+    },
+    {
+        "taskId" : "01ARZ3NDEKTSV4RRFFQ69G5FAV",
+        "origin_url": "<https://s3.example.com/temp/image1.jpg>",
+        "status": "PROCESSING",
+        "progress": {
+            "background_removal": "DONE",
+            "analysis": "IN_PROGRESS"
+        },
+        "background_removal" : {
+            "imageKey": "uploads/user_12345/image1.jpg"
+        }
+    }...
+  ]
+}
+```
+
+#### Response - 완료 (200 OK)
+```json
+{
+  "task_id": "01ARZ3NDEKTSV4RRFFQ69G5FAV",
   "status": "COMPLETED",
   "meta": {
     "total": 7,
@@ -380,52 +437,7 @@ sequenceDiagram
                 "style_tags": ["캐주얼", "따뜻한"]
             }
         }
-    }
-  ]
-}
-```
-
-#### Response - 완료 (200 OK)
-```json
-{
-  "task_id": "01ARZ3NDEKTSV4RRFFQ69G5FAV",
-  "status": "PROCESSING",
-  "meta": {
-    "total": 7,
-    "completed": 3,
-    "processing": 4,
-    "is_finished": false
-  },
-  "results": [
-    {
-        "taskId" : "01ARZ3NDEKTSV4RRFFQ69G5FAV",
-        "origin_url": "<https://s3.example.com/temp/image1.jpg>",
-        "status": "COMPLETED",
-        "progress": {
-            "background_removal": "DONE",
-            "analysis": "DONE"
-        },
-        "background_removal" : {
-            "imageKey": "uploads/user_12345/image1.jpg"
-        },
-        "analysis": {
-            "attributes": {
-                "category": "상의",
-                "color": ["빨강"],
-                "material": ["니트"],
-                "style_tags": ["캐주얼", "따뜻한"]
-            }
-        }
-    },
-    {
-        "taskId" : "01ARZ3NDEKTSV4RRFFQ69G5FAV",
-        "origin_url": "<https://s3.example.com/temp/image5.jpg>",
-        "status": "COMPLETED",
-        "progress": {
-            "background_removal": "IN_PROGRESS",
-            "analysis": "IN_PROGRESS"
-        }
-    }
+    }...
   ]
 }
 ```
