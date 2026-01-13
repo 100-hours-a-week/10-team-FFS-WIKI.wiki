@@ -15,6 +15,7 @@
 ## 🛠️ Backend Wiki
 - [[Backend Wiki]]
   - [[1단계 : ERD 설계]]
+  - [[2단계 : API 명세 설계]]
 
 ---
 
