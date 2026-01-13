@@ -153,26 +153,17 @@ AI 모델 동작:
   "validation_results": [
     {
       "origin_url": "https://s3.example.com/temp/image1.jpg",
-      "status": "PASSED",
-      "checks": {
-        "metadata": "PASS",
-        "duplicate_l1": "PASS",
-        "duplicate_l2": "PASS",
-        "fashion_item": "PASS",
-        "nsfw": "PASS",
-        "quality": "PASS"
-      }
+      "status": "PASSED"
     },
     {
       "origin_url": "https://s3.example.com/temp/image2.jpg",
       "status": "FAILED",
-      "failed_at": "duplicate_l2",
-      "error": {
-        "code": "SIMILAR_ITEM",
-        "detail": "Similar clothing item already exists",
-        "similar_to": "cloth_abc123",
-        "similarity": 0.97
-      }
+      "errorCode": "DUPLICATE"
+    },
+    {
+      "origin_url": "https://s3.example.com/temp/image2.jpg",
+      "status": "FAILED",
+      "errorCode": "NSFW"
     }
   ]
 }
