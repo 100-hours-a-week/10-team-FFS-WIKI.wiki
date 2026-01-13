@@ -226,16 +226,19 @@ sequenceDiagram
       "originUrl": "https://s3.example.com/temp/image1.jpg",
       "uploadUrl": "https://s3.example.com/uploads/user_12345/image1.jpg",
       "imageKey": "uploads/user_12345/image1.jpg"
+      "sequence": 0
     },
     {
       "originUrl": "https://s3.example.com/temp/image1.jpg",
       "uploadUrl": "https://s3.example.com/uploads/user_12345/image1.jpg",
       "imageKey": "uploads/user_12345/image1.jpg"
+      "sequence": 1
     },
     {
       "originUrl": "https://s3.example.com/temp/image1.jpg",
       "uploadUrl": "https://s3.example.com/uploads/user_12345/image1.jpg",
       "imageKey": "uploads/user_12345/image1.jpg"
+      "sequence": 2
     }
   ]
 }
