@@ -224,8 +224,19 @@ sequenceDiagram
   "images": [
     {
       "origin_url": "https://s3.example.com/temp/image1.jpg",
-      "upload_url": "https://s3.example.com/uploads/user_12345/image1.jpg"
-    }
+      "upload_url": "https://s3.example.com/uploads/user_12345/image1.jpg",
+      "imageKey" : "uploads/user_12345/image1.jpg"
+    },
+    {
+      "origin_url": "https://s3.example.com/temp/image1.jpg",
+      "upload_url": "https://s3.example.com/uploads/user_12345/image1.jpg",
+      "imageKey" : "uploads/user_12345/image1.jpg"
+    },
+    {
+      "origin_url": "https://s3.example.com/temp/image1.jpg",
+      "upload_url": "https://s3.example.com/uploads/user_12345/image1.jpg",
+      "imageKey" : "uploads/user_12345/image1.jpg"
+    },
   ]
 }
 ```
@@ -240,10 +251,34 @@ sequenceDiagram
 #### Response (202 Accepted)
 ```json
 {
+  {
   "task_id": "01ARZ3NDEKTSV4RRFFQ69G5FAV",
   "status": "PROCESSING",
   "queued": 7,
-  "message": "Analysis started for 7 images"
+  "taskIds" : [
+    {
+        "origin_url": "https://s3.example.com/temp/image1.jpg",
+        "taskId": "01ARZ3NDEKTSV4RRFFQ69G5FAV"
+    },
+    {
+        "origin_url": "https://s3.example.com/temp/image1.jpg",
+        "taskId": "01ARZ3NDEKTSV4RRFFQ69G5FAV"
+    },
+    {
+        "origin_url": "https://s3.example.com/temp/image1.jpg",
+        "taskId": "01ARZ3NDEKTSV4RRFFQ69G5FAV"
+    },
+    {
+        "origin_url": "https://s3.example.com/temp/image1.jpg",
+        "taskId": "01ARZ3NDEKTSV4RRFFQ69G5FAV"
+    },
+    {
+        "origin_url": "https://s3.example.com/temp/image1.jpg",
+        "taskId": "01ARZ3NDEKTSV4RRFFQ69G5FAV"
+    }...
+
+  ]
+}
 }
 ```
 
@@ -298,39 +333,53 @@ sequenceDiagram
 ```json
 {
   "task_id": "01ARZ3NDEKTSV4RRFFQ69G5FAV",
-  "status": "PROCESSING",
+  "status": "COMPLETED",
   "meta": {
     "total": 7,
-    "completed": 3,
-    "processing": 4,
-    "is_finished": false
+    "completed": 7,
+    "processing": 0,
+    "is_finished": True
   },
   "results": [
     {
-      "origin_url": "https://s3.example.com/temp/image1.jpg",
-      "status": "COMPLETED",
-      "data": {
-        "cloth_id": "cloth_a1b2c3",
-        "images": {
-          "processed_url": "https://s3.example.com/processed/user_12345/cloth_a1b2c3.png"
+        "taskId" : "01ARZ3NDEKTSV4RRFFQ69G5FAV",
+        "origin_url": "<https://s3.example.com/temp/image1.jpg>",
+        "status": "COMPLETED",
+        "progress": {
+            "background_removal": "DONE",
+            "analysis": "DONE"
         },
-        "attributes": {
-          "category": "상의",
-          "color": "빨강",
-          "material": "니트",
-          "style_tags": ["캐주얼", "따뜻한"]
+        "background_removal" : {
+            "imageKey": "uploads/user_12345/image1.jpg"
         },
-        "caption": "빨간색 라운드넥 니트 스웨터, 캐주얼한 느낌"
-      }
+        "analysis": {
+            "attributes": {
+                "category": "상의",
+                "color": ["빨강"],
+                "material": ["니트"],
+                "style_tags": ["캐주얼", "따뜻한"]
+            }
+        }
     },
     {
-      "origin_url": "https://s3.example.com/temp/image5.jpg",
-      "status": "PROCESSING",
-      "progress": {
-        "preprocessing": "DONE",
-        "background_removal": "DONE",
-        "analysis": "IN_PROGRESS"
-      }
+        "taskId" : "01ARZ3NDEKTSV4RRFFQ69G5FAV",
+        "origin_url": "<https://s3.example.com/temp/image5.jpg>",
+        "status": "COMPLETED",
+        "progress": {
+            "background_removal": "DONE",
+            "analysis": "DONE"
+        },
+        "background_removal" : {
+            "imageKey": "uploads/user_12345/image1.jpg"
+        },
+        "analysis": {
+            "attributes": {
+                "category": "상의",
+                "color": ["빨강"],
+                "material": ["니트"],
+                "style_tags": ["캐주얼", "따뜻한"]
+            }
+        }
     }
   ]
 }
@@ -340,30 +389,42 @@ sequenceDiagram
 ```json
 {
   "task_id": "01ARZ3NDEKTSV4RRFFQ69G5FAV",
-  "status": "COMPLETED",
+  "status": "PROCESSING",
   "meta": {
     "total": 7,
-    "completed": 7,
-    "processing": 0,
-    "is_finished": true
+    "completed": 3,
+    "processing": 4,
+    "is_finished": false
   },
   "results": [
     {
-      "origin_url": "https://s3.example.com/temp/image1.jpg",
-      "status": "COMPLETED",
-      "data": {
-        "cloth_id": "cloth_a1b2c3",
-        "images": {
-          "processed_url": "https://s3.example.com/processed/user_12345/cloth_a1b2c3.png"
+        "taskId" : "01ARZ3NDEKTSV4RRFFQ69G5FAV",
+        "origin_url": "<https://s3.example.com/temp/image1.jpg>",
+        "status": "COMPLETED",
+        "progress": {
+            "background_removal": "DONE",
+            "analysis": "DONE"
         },
-        "attributes": {
-          "category": "상의",
-          "color": "빨강",
-          "material": "니트",
-          "style_tags": ["캐주얼", "따뜻한"]
+        "background_removal" : {
+            "imageKey": "uploads/user_12345/image1.jpg"
         },
-        "caption": "빨간색 라운드넥 니트 스웨터, 캐주얼한 느낌"
-      }
+        "analysis": {
+            "attributes": {
+                "category": "상의",
+                "color": ["빨강"],
+                "material": ["니트"],
+                "style_tags": ["캐주얼", "따뜻한"]
+            }
+        }
+    },
+    {
+        "taskId" : "01ARZ3NDEKTSV4RRFFQ69G5FAV",
+        "origin_url": "<https://s3.example.com/temp/image5.jpg>",
+        "status": "COMPLETED",
+        "progress": {
+            "background_removal": "IN_PROGRESS",
+            "analysis": "IN_PROGRESS"
+        }
     }
   ]
 }
