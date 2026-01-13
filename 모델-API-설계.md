@@ -124,7 +124,7 @@ AI 모델 동작:
 #### Request
 ```json
 {
-  "user_id": "user_12345",
+  "userId": "user12345",
   "images": [
     "https://s3.example.com/temp/image1.jpg",
     "https://s3.example.com/temp/image2.jpg"
@@ -143,25 +143,25 @@ AI 모델 동작:
 ```json
 {
   "success": true,
-  "validation_id": "val_01ARZ3NDEKTSV4RRFFQ69G5FAV",
-  "processing_time_ms": 1200,
-  "validation_summary": {
+  "validationId": "val_01ARZ3NDEKTSV4RRFFQ69G5FAV",
+  "processingTimeMs": 1200,
+  "validationSummary": {
     "total": 10,
     "passed": 7,
     "failed": 3
   },
-  "validation_results": [
+  "validationResults": [
     {
-      "origin_url": "https://s3.example.com/temp/image1.jpg",
+      "originUrl": "https://s3.example.com/temp/image1.jpg",
       "status": "PASSED"
     },
     {
-      "origin_url": "https://s3.example.com/temp/image2.jpg",
+      "originUrl": "https://s3.example.com/temp/image2.jpg",
       "status": "FAILED",
       "errorCode": "DUPLICATE"
     },
     {
-      "origin_url": "https://s3.example.com/temp/image2.jpg",
+      "originUrl": "https://s3.example.com/temp/image2.jpg",
       "status": "FAILED",
       "errorCode": "NSFW"
     }
@@ -220,23 +220,23 @@ sequenceDiagram
 #### Request
 ```json
 {
-  "user_id": "user_12345",
+  "userId": "user_12345",
   "images": [
     {
-      "origin_url": "https://s3.example.com/temp/image1.jpg",
-      "upload_url": "https://s3.example.com/uploads/user_12345/image1.jpg",
-      "imageKey" : "uploads/user_12345/image1.jpg"
+      "originUrl": "https://s3.example.com/temp/image1.jpg",
+      "uploadUrl": "https://s3.example.com/uploads/user_12345/image1.jpg",
+      "imageKey": "uploads/user_12345/image1.jpg"
     },
     {
-      "origin_url": "https://s3.example.com/temp/image1.jpg",
-      "upload_url": "https://s3.example.com/uploads/user_12345/image1.jpg",
-      "imageKey" : "uploads/user_12345/image1.jpg"
+      "originUrl": "https://s3.example.com/temp/image1.jpg",
+      "uploadUrl": "https://s3.example.com/uploads/user_12345/image1.jpg",
+      "imageKey": "uploads/user_12345/image1.jpg"
     },
     {
-      "origin_url": "https://s3.example.com/temp/image1.jpg",
-      "upload_url": "https://s3.example.com/uploads/user_12345/image1.jpg",
-      "imageKey" : "uploads/user_12345/image1.jpg"
-    },
+      "originUrl": "https://s3.example.com/temp/image1.jpg",
+      "uploadUrl": "https://s3.example.com/uploads/user_12345/image1.jpg",
+      "imageKey": "uploads/user_12345/image1.jpg"
+    }
   ]
 }
 ```
@@ -251,34 +251,31 @@ sequenceDiagram
 #### Response (202 Accepted)
 ```json
 {
-  {
-  "task_id": "01ARZ3NDEKTSV4RRFFQ69G5FAV",
+  "taskId": "01ARZ3NDEKTSV4RRFFQ69G5FAV",
   "status": "PROCESSING",
   "queued": 7,
-  "taskIds" : [
+  "taskIds": [
     {
-        "origin_url": "https://s3.example.com/temp/image1.jpg",
-        "taskId": "01ARZ3NDEKTSV4RRFFQ69G5FAV"
+      "originUrl": "https://s3.example.com/temp/image1.jpg",
+      "taskId": "01ARZ3NDEKTSV4RRFFQ69G5FAV"
     },
     {
-        "origin_url": "https://s3.example.com/temp/image1.jpg",
-        "taskId": "01ARZ3NDEKTSV4RRFFQ69G5FAV"
+      "originUrl": "https://s3.example.com/temp/image1.jpg",
+      "taskId": "01ARZ3NDEKTSV4RRFFQ69G5FAV"
     },
     {
-        "origin_url": "https://s3.example.com/temp/image1.jpg",
-        "taskId": "01ARZ3NDEKTSV4RRFFQ69G5FAV"
+      "originUrl": "https://s3.example.com/temp/image1.jpg",
+      "taskId": "01ARZ3NDEKTSV4RRFFQ69G5FAV"
     },
     {
-        "origin_url": "https://s3.example.com/temp/image1.jpg",
-        "taskId": "01ARZ3NDEKTSV4RRFFQ69G5FAV"
+      "originUrl": "https://s3.example.com/temp/image1.jpg",
+      "taskId": "01ARZ3NDEKTSV4RRFFQ69G5FAV"
     },
     {
-        "origin_url": "https://s3.example.com/temp/image1.jpg",
-        "taskId": "01ARZ3NDEKTSV4RRFFQ69G5FAV"
-    }...
-
+      "originUrl": "https://s3.example.com/temp/image1.jpg",
+      "taskId": "01ARZ3NDEKTSV4RRFFQ69G5FAV"
+    }
   ]
-}
 }
 ```
 
@@ -332,24 +329,24 @@ sequenceDiagram
 #### Response - 진행 중 (200 OK)
 ```json
 {
-  "task_id": "01ARZ3NDEKTSV4RRFFQ69G5FAV",
+  "taskId": "01ARZ3NDEKTSV4RRFFQ69G5FAV",
   "status": "PROCESSING",
   "meta": {
     "total": 7,
     "completed": 3,
     "processing": 4,
-    "is_finished": false
+    "isFinished": false
   },
   "results": [
     {
         "taskId" : "01ARZ3NDEKTSV4RRFFQ69G5FAV",
-        "origin_url": "<https://s3.example.com/temp/image1.jpg>",
+        "originUrl": "<https://s3.example.com/temp/image1.jpg>",
         "status": "COMPLETED",
         "progress": {
-            "background_removal": "DONE",
+            "backgroundRemoval": "DONE",
             "analysis": "DONE"
         },
-        "background_removal" : {
+        "backgroundRemoval" : {
             "imageKey": "uploads/user_12345/image1.jpg"
         },
         "analysis": {
@@ -357,28 +354,28 @@ sequenceDiagram
                 "category": "상의",
                 "color": ["빨강"],
                 "material": ["니트"],
-                "style_tags": ["캐주얼", "따뜻한"]
+                "styleTags": ["캐주얼", "따뜻한"]
             }
         }
     },
     {
         "taskId" : "01ARZ3NDEKTSV4RRFFQ69G5FAV",
-        "origin_url": "<https://s3.example.com/temp/image5.jpg>",
+        "originUrl": "<https://s3.example.com/temp/image5.jpg>",
         "status": "PROCESSING",
         "progress": {
-            "background_removal": "IN_PROGRESS",
+            "backgroundRemoval": "IN_PROGRESS",
             "analysis": "IN_PROGRESS"
         }
     },
     {
         "taskId" : "01ARZ3NDEKTSV4RRFFQ69G5FAV",
-        "origin_url": "<https://s3.example.com/temp/image1.jpg>",
+        "originUrl": "<https://s3.example.com/temp/image1.jpg>",
         "status": "PROCESSING",
         "progress": {
-            "background_removal": "DONE",
+            "backgroundRemoval": "DONE",
             "analysis": "IN_PROGRESS"
         },
-        "background_removal" : {
+        "backgroundRemoval" : {
             "imageKey": "uploads/user_12345/image1.jpg"
         }
     }...
@@ -389,24 +386,24 @@ sequenceDiagram
 #### Response - 완료 (200 OK)
 ```json
 {
-  "task_id": "01ARZ3NDEKTSV4RRFFQ69G5FAV",
+  "taskId": "01ARZ3NDEKTSV4RRFFQ69G5FAV",
   "status": "COMPLETED",
   "meta": {
     "total": 7,
     "completed": 7,
     "processing": 0,
-    "is_finished": True
+    "isFinished": True
   },
   "results": [
     {
         "taskId" : "01ARZ3NDEKTSV4RRFFQ69G5FAV",
-        "origin_url": "<https://s3.example.com/temp/image1.jpg>",
+        "originUrl": "<https://s3.example.com/temp/image1.jpg>",
         "status": "COMPLETED",
         "progress": {
             "background_removal": "DONE",
             "analysis": "DONE"
         },
-        "background_removal" : {
+        "backgroundRemoval" : {
             "imageKey": "uploads/user_12345/image1.jpg"
         },
         "analysis": {
@@ -414,19 +411,19 @@ sequenceDiagram
                 "category": "상의",
                 "color": ["빨강"],
                 "material": ["니트"],
-                "style_tags": ["캐주얼", "따뜻한"]
+                "styleTags": ["캐주얼", "따뜻한"]
             }
         }
     },
     {
         "taskId" : "01ARZ3NDEKTSV4RRFFQ69G5FAV",
-        "origin_url": "<https://s3.example.com/temp/image5.jpg>",
+        "originUrl": "<https://s3.example.com/temp/image5.jpg>",
         "status": "COMPLETED",
         "progress": {
             "background_removal": "DONE",
             "analysis": "DONE"
         },
-        "background_removal" : {
+        "backgroundRemoval" : {
             "imageKey": "uploads/user_12345/image1.jpg"
         },
         "analysis": {
@@ -434,7 +431,7 @@ sequenceDiagram
                 "category": "상의",
                 "color": ["빨강"],
                 "material": ["니트"],
-                "style_tags": ["캐주얼", "따뜻한"]
+                "styleTags": ["캐주얼", "따뜻한"]
             }
         }
     }...
