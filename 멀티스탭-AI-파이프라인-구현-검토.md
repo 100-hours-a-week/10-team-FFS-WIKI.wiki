@@ -1317,7 +1317,9 @@ flowchart LR
     E5 -->|True| N9
     E5 -->|False| END((End))
 ```
+---
 
+```mermaid
 flowchart TD
     START((시작)) --> LOAD[데이터 준비]
     
@@ -1399,3 +1401,4 @@ flowchart TD
     SESSION -->|Yes| SAVE[세션 저장]
     SESSION -->|No| END1
     SAVE --> END1((종료))
+```
