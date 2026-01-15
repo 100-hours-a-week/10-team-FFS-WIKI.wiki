@@ -1,19 +1,16 @@
 # 단계 4: 멀티스텝 AI/파이프라인 구현
 
+> 본 문서는 AI 옷장 프로젝트의 **멀티스텝 AI 파이프라인** 설계를 상세히 기술합니다.
+
 ---
 
 ## 목차
 
 1. [개요 및 멀티스텝 도입 이유](#1-개요-및-멀티스텝-도입-이유)
 2. [버전별 기능 범위 (V1/V2/V3)](#2-버전별-기능-범위)
-3. [파이프라인 다이어그램](#3-파이프라인-다이어그램)
-   - 3.1 LLM 서비스 (코디 추천)
-   - 3.2 비전 서비스 (옷 등록 및 분석)
-   - 3.3 이미지 생성 서비스 (정면화, 가상 착용)
+3. [V2 이미지 처리 파이프라인](#3-v2-이미지-처리-파이프라인)
 4. [모델·도구·프레임워크 목록](#4-모델도구프레임워크-목록)
-5. [구현 의사코드 (V1/V2/V3)](#5-구현-의사코드)
-6. [병목 식별 및 최적화 전략](#6-병목-식별-및-최적화-전략)
-7. [멀티스텝 도입 이점 및 서비스 관련성](#7-멀티스텝-도입-이점-및-서비스-관련성)
+5. [Latency 기준 및 병목 분석](#5-latency-기준-및-병목-분석)
 
 ---
 
@@ -24,8 +21,6 @@
 AI 옷장은 사용자의 옷을 등록·분석하고, 자연어로 코디를 추천받으며, 가상으로 착용해볼 수 있는 서비스입니다.
 
 ### 1.2 멀티스텝 도입 이유
-
-단일 모놀리식 AI 호출 대신 **멀티스텝 파이프라인**을 도입한 이유:
 
 | 도입 이유 | 설명 | 기대 효과 |
 |----------|------|----------|
@@ -40,785 +35,377 @@ AI 옷장은 사용자의 옷을 등록·분석하고, 자연어로 코디를 �
 
 | 파이프라인 | V1 (MVP) | V2 (핵심 기능) | V3 (고도화) |
 |-----------|:--------:|:-------------:|:-----------:|
-| **GPU** | A10 (24GB) | A40 (48GB) | A40 (48GB) |
-| **양자화** | ✅ 4bit 적용 | ❌ 미적용 | ❌ 미적용 |
-| **P1: 옷 등록** | 정면 플랫레이만 | 착용샷 정면화 추가 | OpenPose, SDXL |
-| **P2: 코디 추천** | GPT-4o-mini (API) | GPT-4o-mini (API) | Qwen-2.5-14B (로컬) |
-| **P3: 커머스 사전구축** | ❌ | ✅ | ✅ |
-| **P4: 쇼핑 검색** | ❌ | ✅ | ✅ |
-| **P5: 가상 착용** | ❌ | Nano Banana Pro API | 로컬 VTON 검토 |
+| **GPU/Infra** | A10 (24GB) | A10 (24GB) | A10 (24GB) |
+| **Segmentation** | **YOLOv8 + GrabCut** | **YOLOv8 + GrabCut** | YOLOv8 + GrabCut |
+| **정면화 모델** | - | **SD 1.5 + ControlNet** | SD 1.5 + ControlNet |
+| **P1: 옷 등록** | 정면 플랫레이만 | 착용샷 정면화 추가 | V2와 동일 |
+| **P2: 코디 추천** | **내 옷장 기반** (gpt-4o-mini) | **+ 커머스 검색** (Shopping) | V2 동일 |
+| **P5: 가상 착용** | **Nano Banana** | **VTON Preview (08-04)** | **VTON Preview (08-04)** |
 
-> 💡 **V1**: MVP 출시 최소 기능 / **V2**: 핵심 기능 완성 / **V3**: 성능 고도화 및 비용 최적화
-
----
-
-## 3. 파이프라인 다이어그램
-
-### 3.1 LLM 서비스: 코디 추천 (Pipeline 2)
-
-**설계 과제 1번: LangChain을 활용한 질의 처리 흐름**
-
-```
-┌─────────────────────────────────────────────────────────────────────────────┐
-│                     Pipeline 2: LLM 기반 코디 추천                           │
-├─────────────────────────────────────────────────────────────────────────────┤
-│                                                                              │
-│   [입력: API 요청 (query, userId) - From Backend]                            │
-│        │                                                                     │
-│        ▼                                                                     │
-│   ╔══════════════════════════════════════════════════════════════════════╗  │
-│   ║ STEP 0: 쿼리 분석 및 구조화 (LangChain) ~200ms                        ║  │
-│   ║  • PromptTemplate으로 프롬프트 구성                                   ║  │
-│   ║  • PydanticOutputParser로 JSON 출력 파싱                              ║  │
-│   ║  • 결과: {tpo: "면접", style: "비즈니스"}                              ║  │
-│   ╚══════════════════════════════════════════════════════════════════════╝  │
-│        │                                                                     │
-│        ▼                                                                     │
-│   ╔══════════════════════════════════════════════════════════════════════╗  │
-│   ║ STEP 1: 검색어 임베딩 (~100ms)                                        ║  │
-│   ║  • BLIP-2 Text Encoder → 768차원 벡터                                 ║  │
-│   ╚══════════════════════════════════════════════════════════════════════╝  │
-│        │                                                                     │
-│        ▼                                                                     │
-│   ╔══════════════════════════════════════════════════════════════════════╗  │
-│   ║ STEP 2: VectorDB 검색 (~20ms)                                         ║  │
-│   ║  • Qdrant에서 유사도 높은 아이템 50개 검색                            ║  │
-│   ║  • userId 필터 적용 (내 옷장에서만)                                   ║  │
-│   ╚══════════════════════════════════════════════════════════════════════╝  │
-│        │                                                                     │
-│        ▼                                                                     │
-│   ╔══════════════════════════════════════════════════════════════════════╗  │
-│   ║ STEP 3: 코디 조합 생성 (LangChain) ~500ms                             ║  │
-│   ║  • LLMChain으로 코디 조합 요청                                        ║  │
-│   ║  • V1/V2: GPT-4o-mini / V3: Qwen-2.5-14B 로컬                         ║  │
-│   ╚══════════════════════════════════════════════════════════════════════╝  │
-│        │                                                                     │
-│        ▼                                                                     │
-│   [출력: JSON 응답 (코디 조합 3개 + 추천 이유) - To Client]                │
-│                                                                              │
-└─────────────────────────────────────────────────────────────────────────────┘
-```
-
-**단계별 역할 설명:**
-
-| Step | 역할 | 입력 | 출력 |
-|:----:|------|------|------|
-| 0 | 자연어 → 구조화된 쿼리 변환 | "면접용 코디" | {tpo, style, season} |
-| 1 | 검색 쿼리를 벡터로 변환 | 텍스트 | 768차원 벡터 |
-| 2 | 유사한 옷 검색 | 벡터 + 필터 | 아이템 목록 |
-| 3 | 최적의 조합 생성 | 아이템 목록 | 코디 3개 + 이유 |
+> 💡 **V3 = V2 모델 스택 유지**: 예산 제약으로 SDXL/OpenPose 도입 보류
 
 ---
 
-### 3.2 비전 서비스: 옷 등록 및 분석 (Pipeline 1)
+## 3. 이미지 처리 파이프라인 (V1/V2)
 
-**설계 과제 2번: 객체 검출, 특징 추출, 분류, 자세추정 파이프라인**
+### 3.1 V1 파이프라인: Segmentation + Refinement
 
-```
-┌─────────────────────────────────────────────────────────────────────────────┐
-│                     Pipeline 1: 비전 기반 옷 등록                            │
-├─────────────────────────────────────────────────────────────────────────────┤
-│                                                                              │
-│   [입력: 이미지 URL 리스트 - From Backend]                                   │
-│        │                                                                     │
-│   ═══════════════════════════════════════════════════════════════════════   │
-│   ║           API 1: /v1/wardrobe/validate (동기, ~75ms)                 ║   │
-│   ═══════════════════════════════════════════════════════════════════════   │
-│        │                                                                     │
-│        ▼                                                                     │
-│   ╔══════════════════════════════════════════════════════════════════════╗  │
-│   ║ STEP 1: 메타데이터 체크 (CPU) ~10ms                                   ║  │
-│   ║  • 파일 형식, 크기, 해상도 검증                                       ║  │
-│   ╠══════════════════════════════════════════════════════════════════════╣  │
-│   ║ STEP 2: L1 중복 체크 (dHash) ~4ms                                     ║  │
-│   ║  • 해시 기반 완전 동일 이미지 검출                                    ║  │
-│   ╠══════════════════════════════════════════════════════════════════════╣  │
-│   ║ STEP 3: L2 중복 체크 (Fashion-CLIP) ~7ms                              ║  │
-│   ║  • 임베딩 기반 유사 이미지 검출 (similarity ≥ 0.95)                   ║  │
-│   ╠══════════════════════════════════════════════════════════════════════╣  │
-│   ║ STEP 4: 도메인 체크 (CLIP zero-shot) ~16ms                            ║  │
-│   ║  • "옷 이미지" vs "기타" 분류                                         ║  │
-│   ╠══════════════════════════════════════════════════════════════════════╣  │
-│   ║ STEP 5: NSFW 체크 + 품질 체크 ~48ms                                   ║  │
-│   ║  • NudeNet으로 부적절 콘텐츠 검출                                     ║  │
-│   ║  • Laplacian Variance로 블러 감지                                     ║  │
-│   ╚══════════════════════════════════════════════════════════════════════╝  │
-│        │                                                                     │
-│        │ 200 OK 즉시 반환: {success, summary, results[taskId, status]}     │
-│        │                                                                     │
-│   ═══════════════════════════════════════════════════════════════════════   │
-│   ║       API 2: /v1/wardrobe/analyze (비동기, 백그라운드)               ║   │
-│   ═══════════════════════════════════════════════════════════════════════   │
-│        │                                                                     │
-│        ▼                                                                     │
-│   ╔══════════════════════════════════════════════════════════════════════╗  │
-│   ║ STEP 6.1: 이미지 유형 분류 (CLIP) ~16ms                               ║  │
-│   ║  • flat_front / flat_side / worn / hanger / multi 분류                ║  │
-│   ╠══════════════════════════════════════════════════════════════════════╣  │
-│   ║ STEP 6.2: [V2] 착용샷 정면화 (SD + ControlNet) ~3000ms               ║  │
-│   ║  • Pose 추정: YOLO-Pose (V2) / OpenPose (V3)                          ║  │
-│   ║  • 마스킹: SCHP 또는 FastSAM                                          ║  │
-│   ║  • 이미지 생성: Stable Diffusion + ControlNet                        ║  │
-│   ╠══════════════════════════════════════════════════════════════════════╣  │
-│   ║ STEP 6.3: Segmentation (SAM ViT-B) ~50ms                              ║  │
-│   ╠══════════════════════════════════════════════════════════════════════╣  │
-│   ║ STEP 6.4: 배경 제거 (U2-Net) ~100ms                                   ║  │
-│   ╠══════════════════════════════════════════════════════════════════════╣  │
-│   ║ STEP 7.1: 속성 분류 (Fashion-CLIP) ~17ms                              ║  │
-│   ║  • category, color, material, style 추출                              ║  │
-│   ╠══════════════════════════════════════════════════════════════════════╣  │
-│   ║ STEP 7.2: 캡션 생성 (BLIP-2 4bit) ~564ms                              ║  │
-│   ║  • "흰색 린넨 소재 반팔 셔츠"                                         ║  │
-│   ╠══════════════════════════════════════════════════════════════════════╣  │
-│   ║ STEP 8: 임베딩 생성 + 저장 ~120ms                                     ║  │
-│   ║  • BLIP-2 ITM → 768차원 멀티모달 임베딩                               ║  │
-│   ║  • Qdrant VectorDB 저장                                               ║  │
-│   ╚══════════════════════════════════════════════════════════════════════╝  │
-│        │                                                                     │
-│        ▼                                                                     │
-│   [Redis 상태 업데이트: status=COMPLETED] (Polling으로 조회)               │
-│                                                                              │
-└─────────────────────────────────────────────────────────────────────────────┘
-```
-
-**단계별 역할 설명:**
-
-| Step | 역할 | 모델/도구 | Latency |
-|:----:|------|----------|:-------:|
-| 1-5 | 어뷰징/품질 필터링 | dHash, CLIP, NudeNet | 75ms |
-| 6.1 | 이미지 유형 분류 | CLIP zero-shot | 16ms |
-| 6.2 | 착용샷→정면화 변환 (V2) | SD + ControlNet | 3000ms |
-| 6.3-6.4 | 배경 분리 및 제거 | SAM, U2-Net | 150ms |
-| 7.1-7.2 | 특징 추출 | Fashion-CLIP, BLIP-2 | 580ms |
-| 8 | 벡터 생성 및 저장 | BLIP-2 ITM, Qdrant | 120ms |
-
-**모듈 간 인터페이스 (JSON):**
-
-```json
-{
-  "taskId": "ULID_abc123",
-  "imageType": "worn",
-  "category": "top",
-  "processedUrl": "s3://bucket/processed/abc.png"
-}
-```
-
----
-
-### 3.3 커머스 서비스: 상품 데이터 사전 구축 (Pipeline 3)
-
-**V2부터 적용 - 배치 작업 (사용자 요청 시 실행 X)**
+**"정면으로 촬영된 단일 의류 이미지만 처리 (YOLOv8 기반)"**
 
 ```
-┌─────────────────────────────────────────────────────────────────────────────┐
-│               Pipeline 3: 커머스 상품 임베딩 사전 구축 (배치)                │
-├─────────────────────────────────────────────────────────────────────────────┤
-│                                                                              │
-│   [입력: 커머스 상품 DB (상품명, 이미지 URL, 메타데이터)]                     │
-│        │                                                                     │
-│        ▼                                                                     │
-│   ╔══════════════════════════════════════════════════════════════════════╗  │
-│   ║ STEP 1: 상품 데이터 로드 (일괄)                                       ║  │
-│   ║  • DB에서 신규/변경 상품 조회                                         ║  │
-│   ║  • 이미지 URL + 상품명 + 카테고리/색상/소재 메타데이터                ║  │
-│   ╚══════════════════════════════════════════════════════════════════════╝  │
-│        │                                                                     │
-│        ▼                                                                     │
-│   ╔══════════════════════════════════════════════════════════════════════╗  │
-│   ║ STEP 2: 멀티모달 임베딩 생성 (BLIP-2 ITM)                             ║  │
-│   ║  • 이미지 + 텍스트 조합 → 768차원 벡터                                ║  │
-│   ║  • 배치 처리 (GPU 효율화)                                             ║  │
-│   ╚══════════════════════════════════════════════════════════════════════╝  │
-│        │                                                                     │
-│        ▼                                                                     │
-│   ╔══════════════════════════════════════════════════════════════════════╗  │
-│   ║ STEP 3: VectorDB 저장 (Qdrant)                                        ║  │
-│   ║  • commerce_vectors 컬렉션에 upsert                                   ║  │
-│   ║  • 메타데이터: productId, price, brand, category 등                   ║  │
-│   ╚══════════════════════════════════════════════════════════════════════╝  │
-│        │                                                                     │
-│        ▼                                                                     │
-│   [완료: 커머스 VectorDB 구축 완료]                                         │
-│                                                                              │
-│   ※ 실행 시점: 배포 전 1회 + 매일 새벽 스케줄링                             │
-│   ※ 비용: $0 (GPU 시간 외 추가 비용 없음)                                   │
-│                                                                              │
-└─────────────────────────────────────────────────────────────────────────────┘
+┌─────────────────────────────────────────────────────────────────┐
+│                    V1 파이프라인                                 │
+├─────────────────────────────────────────────────────────────────┤
+│   [정면 플랫레이 이미지 1장]                                     │
+│          │                                                      │
+│          ▼                                                      │
+│   ┌─────────────────────────────────────────────────┐           │
+│   │ Step 1: Segmentation (YOLOv8-seg)               │           │
+│   │   • 의류 영역 감지 및 마스크 추출               │           │
+│   │   • 확률기반 유형 판별 (상의/하의/아우터 등)     │           │
+│   └─────────────────────────────────────────────────┘           │
+│          │                                                      │
+│          ▼                                                      │
+│   ┌─────────────────────────────────────────────────┐           │
+│   │ Step 2: Refinement (OpenCV GrabCut)             │           │
+│   │   • YOLO 마스크를 초기 힌트로 배경 정밀 제거      │           │
+│   └─────────────────────────────────────────────────┘           │
+│          │                                                      │
+│          ▼                                                      │
+│   ┌─────────────────────────────────────────────────┐           │
+│   │ Step 3: Feature Extraction                      │           │
+│   │   • 속성 분류 (Fashion-CLIP)                    │           │
+│   │   • 캡션/임베딩 (BLIP-2)                        │           │
+│   └─────────────────────────────────────────────────┘           │
+│          │                                                      │
+│          ▼                                                      │
+│   [S3 저장 + VectorDB 저장]                                     │
+└─────────────────────────────────────────────────────────────────┘
 ```
 
-**단계별 역할 설명:**
+### 3.2 [PLANNED] V2 파이프라인: Generative Frontalization
 
-| Step | 역할 | 처리량 | 비고 |
-|:----:|------|:------:|------|
-| 1 | 상품 데이터 조회 | ~10,000건 | 신규/변경분만 |
-| 2 | 임베딩 생성 | ~50ms/건 (배치) | GPU 배치 처리 |
-| 3 | VectorDB 저장 | ~5ms/건 | upsert |
-
----
-
-### 3.4 커머스 서비스: 쇼핑 검색 (Pipeline 4)
-
-**V2부터 적용 - Pipeline 2와 유사한 구조**
+**"다양한 형태의 옷을 쇼핑몰 정면 사진처럼 표준화"**
 
 ```
-┌─────────────────────────────────────────────────────────────────────────────┐
-│                   Pipeline 4: 커머스 상품 검색 (쇼핑)                        │
-├─────────────────────────────────────────────────────────────────────────────┤
-│                                                                              │
-│   [입력: API 요청 (query, filters) - From Backend]                           │
-│        │                                                                     │
-│        ▼                                                                     │
-│   ╔══════════════════════════════════════════════════════════════════════╗  │
-│   ║ STEP 0: 쿼리 분석 (GPT-4o-mini) ~200ms                                ║  │
-│   ║  • "겨울용 따뜻한 코트 추천해줘"                                      ║  │
-│   ║  → {category: "coat", season: "winter", style: "warm"}                ║  │
-│   ╚══════════════════════════════════════════════════════════════════════╝  │
-│        │                                                                     │
-│        ▼                                                                     │
-│   ╔══════════════════════════════════════════════════════════════════════╗  │
-│   ║ STEP 1: 검색어 임베딩 (BLIP-2 Text Encoder) ~100ms                    ║  │
-│   ║  • "겨울 따뜻한 코트" → 768차원 벡터                                  ║  │
-│   ╚══════════════════════════════════════════════════════════════════════╝  │
-│        │                                                                     │
-│        ▼                                                                     │
-│   ╔══════════════════════════════════════════════════════════════════════╗  │
-│   ║ STEP 2: VectorDB 검색 (Qdrant) ~20ms                                  ║  │
-│   ║  • commerce_vectors 컬렉션에서 유사도 검색                            ║  │
-│   ║  • 필터: category, price_range, brand 등                              ║  │
-│   ║  • Top-K: 20개                                                        ║  │
-│   ╚══════════════════════════════════════════════════════════════════════╝  │
-│        │                                                                     │
-│        ▼                                                                     │
-│   [출력: JSON 응답 (상품 20개 + 메타데이터) - To Client]                    │
-│                                                                              │
-│   ※ Pipeline 2와 차이점: clothes_vectors 대신 commerce_vectors 검색        │
-│                                                                              │
-└─────────────────────────────────────────────────────────────────────────────┘
-```
-
-**단계별 역할 설명:**
-
-| Step | 역할 | 입력 | 출력 |
-|:----:|------|------|------|
-| 0 | 자연어 → 구조화 | "겨울용 코트" | {category, season} |
-| 1 | 텍스트 → 벡터 | 검색어 | 768차원 벡터 |
-| 2 | 유사 상품 검색 | 벡터 + 필터 | 상품 목록 20개 |
-
----
-
-### 3.5 이미지 생성 서비스: 정면화 및 가상 착용
-
-**설계 과제 4번: Text-to-Image 생성 흐름 체계화**
-
-#### 3.3.1 정면화 생성 (Step 6.2)
-
-```
-┌─────────────────────────────────────────────────────────────────────────────┐
-│                     이미지 생성: 착용샷 → 정면화                             │
-├─────────────────────────────────────────────────────────────────────────────┤
-│                                                                             │
-│   [입력: 착용샷 이미지]                                                          │
-│        │                                                                    │
-│        ▼                                                                    │
-│   ╔══════════════════════════════════════════════════════════════════════╗  │
-│   ║ STEP 1: 참고 이미지 분석 (ControlNet 조건 추출)                            ║  │
-│   ║  • Canny Edge 추출                                                    ║  │
-│   ║  • Pose 추정: YOLO-Pose (V2) / OpenPose (V3)                          ║  │
-│   ╚══════════════════════════════════════════════════════════════════════╝  │
-│        │                                                                    │
-│        ▼                                                                    │
-│   ╔══════════════════════════════════════════════════════════════════════╗  │
-│   ║ STEP 2: 동적 프롬프트 생성                                                ║  │
-│   ║  Positive: "flat lay photo of {clothing_type}, front view, ..."      ║  │
-│   ║  Negative: "person, mannequin, wrinkled, blurry, ..."                ║  │
-│   ╚══════════════════════════════════════════════════════════════════════╝  │
-│        │                                                                    │
-│        ▼                                                                    │
-│   ╔══════════════════════════════════════════════════════════════════════╗  │
-│   ║ STEP 3: 이미지 생성 모델 호출                                             ║  │
-│   ║  • V2: Stable Diffusion 1.5 + ControlNet (~3초)                       ║  │
-│   ║  • V3: SDXL + ControlNet (~5초)                                       ║  │
-│   ╚══════════════════════════════════════════════════════════════════════╝  │
-│        │                                                                    │
-│        ▼                                                                    │
-│   ╔══════════════════════════════════════════════════════════════════════╗  │
-│   ║ STEP 4: 후처리                                                         ║  │
-│   ║  • 배경 정리 (순수 흰색)                                                  ║  │
-│   ║  • 리사이징 (1024x1024)                                                 ║  │
-│   ║  • 선명도 향상                                                          ║  │
-│   ╚══════════════════════════════════════════════════════════════════════╝  │
-│        │                                                                     │
-│        ▼                                                                     │
-│   [출력: 정면 플랫레이 이미지]                                                     │
-│                                                                              │
-└─────────────────────────────────────────────────────────────────────────────┘
-```
-
-#### 3.5.2 가상 착용 (Pipeline 5)
-
-```
-┌─────────────────────────────────────────────────────────────────────────────┐
-│                     이미지 생성: 가상 착용 (VTON)                            │
-├─────────────────────────────────────────────────────────────────────────────┤
-│                                                                              │
-│   [입력: 코디 이미지 URL - From Pipeline 2 또는 4 (AI 내부 호출)]            │
-│        │                                                                     │
-│        ▼                                                                     │
-│   ╔══════════════════════════════════════════════════════════════════════╗  │
-│   ║ STEP 1: 리소스 로드 (~200ms)                                          ║  │
-│   ║  • S3에서 이미지 다운로드                                             ║  │
-│   ║  • 마네킹 베이스 이미지 로드                                          ║  │
-│   ╚══════════════════════════════════════════════════════════════════════╝  │
-│        │                                                                     │
-│        ▼                                                                     │
-│   ╔══════════════════════════════════════════════════════════════════════╗  │
-│   ║ STEP 2: VTON 생성 (~10초)                                             ║  │
-│   ║  • V2: Nano Banana Pro API                                            ║  │
-│   ║  • V3: 로컬 VTON 모델 검토 예정                                       ║  │
-│   ║  • 동적 프롬프트: "{color} {material} {category}, perfect fit, ..."   ║  │
-│   ╚══════════════════════════════════════════════════════════════════════╝  │
-│        │                                                                     │
-│        ▼                                                                     │
-│   ╔══════════════════════════════════════════════════════════════════════╗  │
-│   ║ STEP 3: 후처리 + 저장 (~500ms)                                        ║  │
-│   ║  • 결과 이미지 S3 업로드                                              ║  │
-│   ║  • [출력: 결과 URL 반환 - To Client]                                  ║  │
-│   ╚══════════════════════════════════════════════════════════════════════╝  │
-│                                                                              │
-└─────────────────────────────────────────────────────────────────────────────┘
+┌─────────────────────────────────────────────────────────────────┐
+│                    V2 파이프라인 (예정)                          │
+├─────────────────────────────────────────────────────────────────┤
+│   [다양한 이미지: 착용샷, 측면, 멀티아이템]                       │
+│          │                                                      │
+│          ▼                                                      │
+│   ┌─────────────────────────────────────────────────┐           │
+│   │ Step 1: Segmentation & Check (YOLOv8-seg)       │           │
+│   │   • 착용샷/다중 아이템 판별                     │           │
+│   └─────────────────────────────────────────────────┘           │
+│          │                                                      │
+│          ▼                                                      │
+│   ┌─────────────────────────────────────────────────┐           │
+│   │ Step 2: Generative Frontalization               │           │
+│   │   • SD 1.5 + ControlNet                         │           │
+│   │   • 비정면 의류를 정면 플랫레이로 변환           │           │
+│   └─────────────────────────────────────────────────┘           │
+│          │                                                      │
+│          ▼                                                      │
+│   [V1 파이프라인 연결] (Refinement -> Feature Extraction)        │
+└─────────────────────────────────────────────────────────────────┘
 ```
 
 ---
 
 ## 4. 모델·도구·프레임워크 목록
 
-### 4.1 LLM 서비스
+### 4.1 Vision Service 모델
 
-| 모델/도구 | 역할 | 선택 이유 | 기대 효과 |
-|----------|------|----------|----------|
-| **LangChain** | 체인/프롬프트 관리 | 프롬프트 재사용, 출력 파싱, 모델 교체 용이 | 개발 생산성 향상 |
-| **GPT-4o-mini** | 쿼리 분석/코디 생성 (V1/V2) | 빠른 응답, 저렴한 비용 | API 비용 $0.001/요청 |
-| **Qwen-2.5-14B** | 코디 생성 (V3) | 로컬 추론, 비용 절감 | 10배 비용 절감 |
-| **PydanticOutputParser** | JSON 출력 강제 | 구조화된 응답 보장 | 파싱 오류 방지 |
+| Step | 기능 | 모델 | VRAM | V1 | V2 |
+|:---:|------|------|:----:|:---:|:---:|
+| 1 | 세그멘테이션(Detection) | **YOLOv8-seg (DeepFashion2)** | 0.5GB | ✅ | ✅ |
+| 2 | 마스크 정제(Refinement) | **OpenCV GrabCut** | 0 (CPU) | ✅ | ✅ |
+| 3 | 정면화 생성 | SD 1.5 + ControlNet | 8.0GB | - | ✅ |
+| 4 | 속성 분류 | Fashion-CLIP | 0.6GB | ✅ | ✅ |
+| 5 | 캡션/임베딩 | BLIP-2 (4bit) | 2.5GB | ✅ | ✅ |
 
-### 4.2 비전 서비스
 
-| 모델/도구 | 역할 | 선택 이유 | 기대 효과 |
-|----------|------|----------|----------|
-| **CLIP zero-shot** | 도메인/유형 분류 | 파인튜닝 불필요, 유연함 | ~90% 정확도, 16ms |
-| **Fashion-CLIP** | 패션 속성 분류 | 패션 도메인 특화 | 색상/소재 정확도 향상 |
-| **BLIP-2 4bit** | 캡션 생성 | V1: 양자화로 VRAM 절감 | V1: 2.5GB / V2+: Full Precision |
-| **SAM ViT-B** | 범용 세그멘테이션 | 높은 정확도 | 옷 영역 정밀 분리 |
-| **U2-Net** | 배경 제거 | 경량, 빠름 | 100ms 처리 |
-| **NudeNet** | NSFW 검출 | 높은 정밀도 | 부적절 콘텐츠 차단 |
-| **YOLO-Pose** (V2) | 경량 포즈 추정 | GPU 효율적 | 30ms, 0.5GB |
-| **OpenPose** (V3) | 고정밀 포즈 추정 | 90% 정확도 | 착용샷 분석 정밀도 향상 |
+### 4.2 외부 API
 
-### 4.3 이미지 생성 서비스
-
-| 모델/도구 | 역할 | 선택 이유 | 기대 효과 |
-|----------|------|----------|----------|
-| **SD 1.5 + ControlNet** (V2) | 정면화 생성 | 빠른 생성 속도 | ~3초/장 |
-| **SDXL + ControlNet** (V3) | 고품질 정면화 | 1024px 고해상도 | 품질 향상 |
-| **Nano Banana Pro API** (V2) | 가상 착용 | 안정적 API, 빠른 도입 | $0.02/장 |
-| **SCHP** | 의류 파싱 마스킹 | 의류 전용 분할 | 정확한 옷 영역 추출 |
-
-### 4.4 인프라 및 저장소
-
-| 도구 | 역할 | 선택 이유 |
-|------|------|----------|
-| **Qdrant** | VectorDB | 고성능 유사도 검색, 필터링 지원 |
-| **Redis** | 비동기 작업 상태 | 빠른 상태 조회, Polling 지원 |
-| **Celery** | 작업 큐 | 비동기 파이프라인 체이닝 |
-| **Runpod** | GPU 서버 | 시간당 과금, 유연한 스케일링 |
+| 용도 | 서비스 | 비용 |
+|:---:|--------|:----:|
+| LLM (코디 추천) | GPT-4o-mini | $0.00045/요청 |
+| VTON (가상 착용) | VTON Preview (08-04) | $0.13/장 |
 
 ---
 
-## 5. 구현 의사코드
+## 5. Latency 기준 및 병목 분석
 
-### 5.1 LLM 서비스 (LangChain 기반)
+### 5.1 Step별 예상 Latency (A10 GPU 기준)
 
-> V1/V2/V3 공통 (모델만 교체)
+| Step | 기능 | p50 | p95 | p99 | 비고 |
+|:---:|------|:---:|:---:|:---:|------|
+| 1 | **감지/분리/마스킹** | 50ms | 70ms | 90ms | **YOLOv8-seg (All-in-One)** |
+| 2 | **마스크 정제** | 150ms | 200ms | 300ms | GrabCut (CPU) |
+| 3 | **속성 분류** | 20ms | 30ms | 40ms | Fashion-CLIP |
+| 4 | **캡션 생성** | 600ms | 800ms | 1000ms | BLIP-2 (병목) |
+| - | (V2) 정면화 | 3.0s | 3.5s | 4.0s | SD 1.5 (V2 예정) |
+| - | **가상 착용** | **6.0s** | **8.0s** | **10.0s** | **VTON Preview (API)** |
 
-```python
-from langchain.chat_models import ChatOpenAI
-from langchain.prompts import PromptTemplate
-from langchain.chains import LLMChain
-from langchain.output_parsers import PydanticOutputParser
-from pydantic import BaseModel, Field
+### 5.2 전체 처리 시간
 
-# ========== 출력 스키마 정의 ==========
-class QueryAnalysis(BaseModel):
-    tpo: str = Field(description="상황/장소 (예: 데이트, 면접)")
-    style: str = Field(description="스타일 (예: 캐주얼, 포멀)")
-    season: str = Field(description="계절 (예: 봄, 여름)")
+| 이미지 유형 | 예상 시간 | 비고 |
+|:----------:|:---------:|------|
+| `flat_front` | ~1초 | 정면화 Skip |
+| `flat_side` / `hanger` | ~4.5초 | 정면화 포함 |
+| `worn` | ~5초 | 포즈 + 정면화 |
+| `multi_flat` | ~1초 × N | 아이템 수만큼 |
 
-class OutfitRecommendation(BaseModel):
-    items: list = Field(description="추천 아이템 ID 목록")
-    reason: str = Field(description="추천 이유")
+### 5.3 병목 해소 전략
 
-# ========== 프롬프트 템플릿 ==========
-query_prompt = PromptTemplate(
-    template="""
-    사용자의 입력을 분석하여 TPO, 스타일, 계절을 추출하세요.
-    입력: {user_query}
-    {format_instructions}
-    """,
-    input_variables=["user_query"],
-    partial_variables={"format_instructions": PydanticOutputParser(
-        pydantic_object=QueryAnalysis
-    ).get_format_instructions()}
-)
+| 병목 | 해결 방법 |
+|:---:|----------|
+| 정면화 (~3초) | Serverless 자동 확장 (1대 → 3대) |
+| 가상 착용 (~8초) | **비동기 알림 (Webhook/Notification)** |
+| 캡션 (600ms) | 비동기 처리 (백그라운드 큐) |
 
-# ========== LLM 초기화 (버전별) ==========
-def get_llm(version: str):
-    if version in ["V1", "V2"]:
-        return ChatOpenAI(model="gpt-4o-mini", temperature=0.7)
-    else:  # V3
-        return ChatOpenAI(
-            base_url="http://localhost:8000/v1",  # 로컬 Qwen
-            model="qwen-2.5-14b"
-        )
+---
 
-# ========== 오케스트레이터 ==========
-async def recommend_outfit(user_query: str, user_id: int, version: str = "V1"):
-    llm = get_llm(version)
+## 6. LangGraph 파이프라인 구현
+
+### 6.1 전체 파이프라인 구조 (4개 Graph)
+
+AI 옷장 시스템은 **4개의 독립적인 LangGraph**로 구성됩니다:
+
+```mermaid
+flowchart LR
+    subgraph P1["파이프라인 1: 옷 등록"]
+        V["ValidationGraph<br/>(동기)"]
+        A["AnalysisGraph<br/>(비동기)"]
+        V --> A
+    end
     
-    # Step 0: 쿼리 분석
-    query_chain = LLMChain(llm=llm, prompt=query_prompt)
-    query_result = await query_chain.arun(user_query=user_query)
-    query_struct = PydanticOutputParser(pydantic_object=QueryAnalysis).parse(query_result)
-
-    # Step 1: 검색어 임베딩 (LangChain 외부)
-    search_text = f"{query_struct.season} {query_struct.tpo} {query_struct.style} 코디"
-    query_vector = await blip2_encoder.encode_text(search_text)
-
-    # Step 2: VectorDB 검색 (LangChain 외부)
-    top_items = await qdrant.search(
-        collection="clothesVectors",
-        query_vector=query_vector,
-        filter={"userId": user_id},
-        top_k=50
-    )
-
-    # Step 3: 코디 조합 생성
-    outfit_chain = LLMChain(llm=llm, prompt=outfit_prompt)
-    result = await outfit_chain.arun(user_query=user_query, items=str(top_items))
+    subgraph P2["파이프라인 2: 코디 추천"]
+        O["OutfitRecommendGraph"]
+    end
     
-    return PydanticOutputParser(pydantic_object=OutfitRecommendation).parse(result)
+    subgraph P3["파이프라인 3: 크롤링"]
+        C["CrawlerGraph<br/>(배치)"]
+    end
+    
+    subgraph P4["파이프라인 4: 쇼핑"]
+        S["ShoppingSearchGraph"]
+    end
+    
+    Upload([이미지 업로드]) --> P1
+    Query1([자연어 입력]) --> P2
+    Scheduler([배치 스케줄러]) --> P3
+    Query2([쇼핑 검색]) --> P4
 ```
 
+| Graph | 트리거 | 처리 방식 | 목적 |
+|:---:|:---:|:---:|------|
+| **ValidationGraph** | 이미지 업로드 | 동기 (1-2초) | 어뷰징 체크 후 즉시 응답 |
+| **AnalysisGraph** | 어뷰징 통과 | 비동기 | 이미지 분석 + 등록 |
+| **OutfitRecommendGraph** | 자연어 입력 | 동기 | 내 옷장에서 코디 추천 |
+| **ShoppingSearchGraph** | 자연어 입력 | 동기 | 커머스 상품 코디 추천 |
+
 ---
 
-### 5.2 어뷰징 체크 (검증 API)
+### 6.2 Graph 1: ValidationGraph (동기 어뷰징 체크)
 
-```python
-from typing import List
-import imagehash
-
-def validate_images(images: List[str], user_id: int) -> dict:
-    """/v1/wardrobe/validate - 동기 처리"""
-    results = []
+```mermaid
+flowchart TD
+    START([이미지 업로드<br/>최대 10장]) --> META
     
-    for image_url in images:
-        image = download_image(image_url)
+    subgraph Validation["어뷰징 체크 (동기, ~1-2초)"]
+        META["Step 1: 메타데이터 체크<br/>포맷/용량/해상도"]
+        DUP["Step 2: 중복 체크<br/>L1: pHash + L2: CLIP"]
+        YOLO["Step 3: 도메인 체크<br/>YOLO (패션 아이템?)"]
+        NSFW["Step 4: NSFW 체크<br/>Falcons.ai"]
+        QUALITY["Step 5: 품질 체크<br/>해상도/블러"]
+    end
+    
+    META --> DUP --> YOLO --> NSFW --> QUALITY
+    
+    QUALITY --> RESULT{"결과 취합"}
+    RESULT -->|PASS| PASS["✅ 분석 대기열 등록"]
+    RESULT -->|FAIL| FAIL["❌ 에러 코드 반환"]
+    
+    PASS --> RESPONSE["200 OK<br/>validation_results 반환"]
+    FAIL --> RESPONSE
+```
+
+**특징:**
+- GPU 배치 처리로 10장 동시 검증
+- 즉시 응답 반환 (어뷰징 결과)
+- PASS된 이미지만 AnalysisGraph로 전달
+
+---
+
+### 6.3 Graph 2: AnalysisGraph (비동기 이미지 분석)
+
+```mermaid
+flowchart TD
+    START([PASS된 이미지]) --> CLASSIFY
+    
+    subgraph Analysis["이미지 분석 (비동기)"]
+        CLASSIFY["Step 1: 유형 분류<br/>CLIP zero-shot"]
         
-        # Step 1: L1 중복 체크 (dHash - 자신의 옷장 내)
-        dhash = imagehash.dhash(image)
-        if is_duplicate_in_closet(dhash, user_id):
-            results.append({"url": image_url, "status": "FAILED", "reason": "duplicate_l1"})
-            continue
+        CLASSIFY --> BRANCH{"이미지 유형?"}
         
-        # Step 2: L2 중복 체크 (VectorDB - 유사 이미지)
-        embedding = blip2.encode_image(image)
-        if qdrant.exists_similar(embedding, threshold=0.95, user_id=user_id):
-            results.append({"url": image_url, "status": "FAILED", "reason": "duplicate_l2"})
-            continue
+        BRANCH -->|flat_front| SEG
+        BRANCH -->|worn| WORN_SEG["세그멘테이션으로<br/>개별 아이템 추출"]
+        BRANCH -->|multi_flat| SEPARATE["Step 3: 아이템 분리<br/>YOLOv8"]
+        BRANCH -->|flat_side/hanger| FRONT["Step 4: 정면화<br/>SD+ControlNet"]
         
-        # Step 3: 품질 체크 (Laplacian Variance)
-        if laplacian_variance(image) < 100:  # 흐림 감지
-            results.append({"url": image_url, "status": "FAILED", "reason": "blurry"})
-            continue
+
+        WORN_SEG --> FRONT
+        SEPARATE --> SEG
+        FRONT --> SEG
         
-        # Step 4: NSFW 체크 (NudeNet)
-        if nudenet.is_nsfw(image):
-            results.append({"url": image_url, "status": "FAILED", "reason": "nsfw"})
-            continue
-        
-        # Step 5: 도메인 체크 (CLIP zero-shot)
-        domain = clip.classify(image, labels=["clothing", "food", "landscape", "person"])
-        if domain != "clothing":
-            results.append({"url": image_url, "status": "FAILED", "reason": "not_clothing"})
-            continue
-        
-        results.append({"url": image_url, "status": "PASSED"})
+        SEG["Step 5: 세그멘테이션<br/>YOLOv8-seg"]
+        REMBG["Step 6: 배경 제거<br/>GrabCut"]
+        ATTR["Step 7: 속성 분류<br/>Fashion-CLIP"]
+        CAPTION["Step 8: 캡션/임베딩<br/>BLIP-2"]
+    end
     
-    return {"validationResults": results}
+    SEG --> REMBG --> ATTR --> CAPTION
+    CAPTION --> SAVE["S3 저장 + VectorDB"]
+    SAVE --> END([COMPLETED])
 ```
 
 ---
 
-### 5.3 커머스 사전구축 (Pipeline 3 - 배치)
+### 6.4 Graph 3: OutfitRecommendGraph (코디 추천)
 
-```python
-from celery import shared_task
-
-@shared_task
-def build_commerce_vectors():
-    """Pipeline 3: 커머스 상품 임베딩 사전 구축 (배치 작업)
-    ※ 배포 전 1회 + 매일 새벽 스케줄링
-    """
-    # Step 1: 상품 데이터 로드
-    products = db.query("SELECT * FROM commerce_products WHERE updated_at > last_sync")
+```mermaid
+flowchart TD
+    START([자연어 입력<br/>"면접용 깔끔한 코디"]) --> PARSE
     
-    # Step 2: 배치 임베딩 생성
-    batch_size = 32
-    for i in range(0, len(products), batch_size):
-        batch = products[i:i+batch_size]
-        
-        # 이미지 + 텍스트 멀티모달 임베딩
-        embeddings = []
-        for product in batch:
-            text = f"{product['name']}, {product['category']}, {product['color']}"
-            image = download_image(product['image_url'])
-            embedding = blip2.encode_multimodal(image, text)
-            embeddings.append({
-                "id": product['id'],
-                "vector": embedding,
-                "payload": {"productId": product['id'], "price": product['price']}
-            })
-        
-        # Step 3: VectorDB 저장
-        qdrant.upsert(collection="commerce_vectors", points=embeddings)
+    subgraph Recommend["코디 추천"]
+        PARSE["Step 1: 쿼리 분석<br/>LLM (GPT-4o-mini)"]
+        FILTER["Step 2: Pre-filtering<br/>RDB에서 후보 조회"]
+        SEARCH["Step 3: 벡터 검색<br/>VectorDB 유사도"]
+        COMBINE["Step 4: 코디 조합<br/>LLM 기반 매칭"]
+        VTON["Step 5: 가상 착용<br/>VTON API"]
+    end
     
-    return {"processed": len(products)}
+    PARSE --> FILTER --> SEARCH --> COMBINE --> VTON
+    VTON --> END(["3-5개 코디 추천"])
 ```
 
 ---
 
-### 5.4 쇼핑 검색 (Pipeline 4)
+### 6.5 Graph 4: ShoppingSearchGraph (쇼핑 검색)
 
-```python
-async def search_commerce(query: str, filters: dict = None) -> dict:
-    """Pipeline 4: 커머스 상품 검색"""
+```mermaid
+flowchart TD
+    START([쇼핑 검색 쿼리]) --> PARSE
     
-    # Step 0: 쿼리 분석 (GPT-4o-mini)
-    query_struct = await analyze_query(query)  # {category, season, style}
+    subgraph Shopping["쇼핑 추천"]
+        PARSE["Step 1: 쿼리 분석<br/>LLM"]
+        SEARCH["Step 2: 상품 검색<br/>커머스 VectorDB"]
+        COMBINE["Step 3: 코디 조합<br/>내 옷 + 상품 매칭"]
+        VTON["Step 4: 가상 착용<br/>VTON API"]
+    end
     
-    # Step 1: 검색어 임베딩
-    search_text = f"{query_struct['season']} {query_struct['style']} {query_struct['category']}"
-    query_vector = await blip2.encode_text(search_text)
-    
-    # Step 2: VectorDB 검색
-    results = await qdrant.search(
-        collection="commerce_vectors",
-        vector=query_vector,
-        filter=filters,  # {category, price_range, brand}
-        limit=20
-    )
-    
-    return {"products": results}
+    PARSE --> SEARCH --> COMBINE --> VTON
+    VTON --> END(["코디 + 구매 링크"])
 ```
 
 ---
 
-### 5.5 비전 서비스 (버전별)
+### 6.6 ⚠️ Edge Case: 착용샷(worn)의 다중 아이템 처리
 
-#### V1: 정면 플랫레이 전용
+착용샷(worn)은 하나의 이미지 안에 **여러 개의 아이템(상의, 하의, 아우터 등)**이 포함되어 있습니다. 이를 개별 상품으로 등록하기 위해 다음 전략을 사용합니다.
 
-```python
-@celery.task
-def process_clothing_v1(image_url: str):
-    """V1: 정면 플랫레이 이미지만 처리 (A10, BLIP-2 4bit 양자화)"""
-    image = download_image(image_url)
-    
-    # Step 6.3: Segmentation
-    mask = sam_model.segment(image)
-    
-    # Step 6.4: 배경 제거
-    clean_image = u2net.remove_background(image, mask)
-    
-    # Step 7.1: 속성 분류
-    attributes = fashion_clip.predict_attributes(clean_image)
-    
-    # Step 7.2: 캡션 생성
-    caption = blip2.generate_caption(clean_image)
-    
-    # Step 8: 임베딩 생성 및 저장
-    combined_text = f"{attributes['category']}, {attributes['color']}, {caption}"
-    embedding = blip2.encode_multimodal(clean_image, combined_text)
-    qdrant.upsert(embedding, metadata={**attributes, "caption": caption})
-    
-    return {"status": "COMPLETED", "attributes": attributes}
-```
+#### 전략: YOLOv8-seg 기반 개별 추출
 
-#### V2: 착용샷 정면화 추가
+1.  **Detection & Masking**: YOLOv8-seg로 이미지 내 모든 패션 아이템을 감지하고 마스크를 생성합니다.
+2.  **Item Separation**: 각 마스크 영역을 크롭(Crop)하여 독립적인 이미지로 분리합니다.
+3.  **Multi-Registration**: 분리된 각 이미지를 개별 `cloth_id`로 시스템에 등록합니다.
 
-```python
-@celery.task
-def process_clothing_v2(image_url: str):
-    """V2: 착용샷 정면화 포함"""
-    image = download_image(image_url)
-    
-    # Step 6.1: 이미지 유형 분류
-    img_type = clip_classifier.classify(image, 
-        labels=["flat_front", "flat_side", "worn", "hanger"])
-    
-    if img_type == "worn":
-        # Step 6.2: 착용샷 → 정면화 생성
-        # 6.2.1 Pose 추정 (YOLO-Pose)
-        pose = yolo_pose.estimate(image)
-        # 6.2.2 마스킹 (SCHP)
-        clothing_mask = schp.parse(image)
-        # 6.2.3 정면화 생성 (SD + ControlNet)
-        image = frontalize_clothing(image, pose, clothing_mask)
-    
-    # 이후 V1과 동일...
-    return process_clothing_v1.apply(image)
-```
-
-#### V3: 고도화 모델 적용
-
-```python
-@celery.task
-def process_clothing_v3(image_url: str):
-    """V3: OpenPose, SDXL 적용"""
-    image = download_image(image_url)
-    
-    img_type = clip_classifier.classify(image, ...)
-    
-    if img_type == "worn":
-        # V3: OpenPose 사용 (더 정밀)
-        pose = openpose.estimate(image)
-        clothing_mask = schp.parse(image)
-        # V3: SDXL + ControlNet (고해상도)
-        image = frontalize_clothing_sdxl(image, pose, clothing_mask)
-    
-    # 이후 동일...
-```
+> 💡 **User Flow**: 사용자가 착용샷 1장을 올리면, 시스템이 자동으로 2~3개의 옷을 감지하고 "이 아이템들을 모두 등록하시겠습니까?"라고 확인한 뒤 일괄 등록합니다.
 
 ---
 
-### 5.3 이미지 생성 서비스
+## 7. 문서 최종 업데이트
 
-#### 정면화 생성
+> 📅 **최종 업데이트**: 2026-01-15
+>
+> - **V1 파이프라인 확정**: YOLOv8(Detection) + GrabCut(Refinement)
+> - **V2 계획 수정**: 포즈 추정 단계 삭제, 정면화(SD 1.5) 도입 예정
+> - **엣지 케이스 정리**: 착용샷 멀티 아이템 분리 로직 단순화
 
-```python
-from diffusers import StableDiffusionControlNetPipeline, ControlNetModel
+## 8. 파이프라인 설계 상세 검토 (과제 제출용)
 
-# 모델 초기화 (V2: SD1.5, V3: SDXL)
-def get_generation_pipeline(version: str):
-    if version == "V2":
-        controlnet = ControlNetModel.from_pretrained("lllyasviel/control_v11p_sd15_canny")
-        return StableDiffusionControlNetPipeline.from_pretrained(
-            "runwayml/stable-diffusion-v1-5", controlnet=controlnet
-        )
-    else:  # V3
-        # SDXL ControlNet 사용
-        return SDXLControlNetPipeline.from_pretrained(...)
+이 섹션은 "멀티스텝 AI 파이프라인 구현 검토" 과제 요구사항에 맞춘 설계 논리 및 상세 분석입니다.
 
-def frontalize_clothing(worn_image, clothing_type: str, version: str = "V2"):
-    pipe = get_generation_pipeline(version)
-    
-    # Step 1: ControlNet 조건 추출
-    canny_edge = extract_canny_edge(worn_image)
-    
-    # Step 2: 동적 프롬프트 생성
-    positive = f"flat lay photo of a {clothing_type}, front view, white background, 8k"
-    negative = "person, mannequin, hanger, wrinkled, blurry"
-    
-    # Step 3: 이미지 생성
-    result = pipe(prompt=positive, negative_prompt=negative, image=canny_edge)
-    
-    # Step 4: 후처리
-    final = post_process(result.images[0])
-    return final
+### 8.1 Why Multi-step? (파이프라인 당위성)
+
+| 결정 사항 | 단일 모델 방식 | **멀티스텝 방식 (채택)** | 도입 이유 (Rationale) |
+| :--- | :--- | :--- | :--- |
+| **분리 vs 정제** | Segmentation 모델 하나로 끝내기 | **Step 1(YOLO) → Step 2(GrabCut)** | • **Coarse-to-Fine 전략**: 딥러닝(YOLO)은 객체의 "의미(Semantics)"를 잘 찾고, CV 알고리즘(GrabCut)은 픽셀 단위의 "경계(Edge)"를 잘 따는 장점을 결합하여 **정확도와 속도(CPU)를 동시에 확보**. |
+| **비동기 처리** | 이미지 등록 시 캡션까지 완료 후 응답 | **Step 3(BLIP-2) 분리 (Async)** | • **UX 최적화**: 캡션 생성(Text Generation)은 Auto-regressive하여 느림(0.6s+). 이를 비동기 큐로 분리하여 사용자 대기 시간을 **등록 즉시(0.2s)**로 단축. |
+| **V2 생성** | - | **Step 4(SD 1.5) 생성 파이프라인** | • **품질 표준화**: 사용자마다 제각각인 사진(조명, 각도)을 '생성형 모델'을 거쳐 쇼핑몰 표준 포맷(Flat-lay)으로 변환함으로써 검색/추천 품질을 보장. |
+
+### 8.2 모듈 간 데이터 인터페이스 (Interfaces)
+
+각 단계(Step) 사이에서 주고받는 데이터의 명세를 정의하여 모듈 독립성을 보장합니다.
+
+**1. [Detection] YOLOv8 → [Refinement] GrabCut**
+```json
+// Input (from YOLO)
+{
+  "source_image": "numpy_array (H, W, 3)",
+  "detection_result": {
+    "bbox": [x1, y1, x2, y2],        // GrabCut의 초기 사각형(Rect)로 사용
+    "mask_contours": [[x, y], ...],  // (Optional) 초기 마스크 힌트로 사용
+    "class_id": "upper_body",        // 카테고리 정보
+    "confidence": 0.95
+  }
+}
 ```
 
-#### 가상 착용 (VTON)
-
-```python
-import aiohttp
-
-async def virtual_try_on(top_url: str, bottom_url: str, version: str = "V2"):
-    """V2: Nano Banana Pro API 사용
-    ※ Pipeline 2 (코디 추천) 또는 Pipeline 4 (쇼핑 검색) 에서 AI 내부 호출
-    """
-    
-    # Step 1: 리소스 로드
-    top_image = await download_image(top_url)
-    bottom_image = await download_image(bottom_url)
-    
-    # Step 2: 동적 프롬프트 생성
-    prompt = f"model wearing outfit, perfect fit, studio lighting, detailed texture"
-    
-    # Step 3: API 호출
-    async with aiohttp.ClientSession() as session:
-        response = await session.post(
-            "https://api.nano-banana.com/v1/try-on",
-            json={
-                "top": base64_encode(top_image),
-                "bottom": base64_encode(bottom_image),
-                "prompt": prompt,
-                "negative_prompt": "deformed, blurred, bad anatomy"
-            }
-        )
-        result = await response.json()
-    
-    # Step 4: 결과 저장 및 반환
-    result_url = await upload_to_s3(result["output"])
-    return {"vtonUrl": result_url}
+**2. [Refinement] GrabCut → [Feature] CLIP/BLIP-2**
+```json
+// Output (to Feature Extraction)
+{
+  "refined_image": "png_binary (RGBA)", // 배경이 투명(Transparent) 처리된 이미지
+  "metadata": {
+    "specs": "256x256, padding=10px",   // 모델 입력 규격에 맞춘 전처리 정보
+    "original_size": [1080, 1920]
+  }
+}
 ```
 
----
+### 8.3 병목 구간 및 해결 전략 (Bottleneck Analysis)
 
-## 6. 병목 식별 및 최적화 전략
-
-| 파이프라인 | 병목 지점 | 현재 Latency | 문제 | 최적화 방안 |
-|-----------|----------|:------------:|------|------------|
-| **P1 V2** | 정면화 생성 (Step 6.2) | 3초 | 전체 시간의 77% | LCM 적용 → 1초 |
-| **P1 V1** | 캡션 생성 (Step 7.2) | 564ms | VRAM 소비 | V1: 4bit 양자화 적용 / V2+: Full Precision |
-| **P2 V1/V2** | LLM 호출 (Step 3) | 500ms | API 비용 | V3: Qwen 로컬 전환 |
-| **P5** | VTON 생성 | 10-15초 | 생성 시간 | API 사용으로 안정성 확보 |
+| 단계 | 모델 | Latency | 원인 분석 | 해결 전략 (Architecture) |
+| :--- | :--- | :---: | :--- | :--- |
+| **V1 Bottleneck** | **BLIP-2** (Captioning) | ~600ms | • **LLM 연산**: 텍스트 토큰을 하나씩 생성하는 과정에서 GPU 연산량 과다 소요. | ✅ **비동기 큐(Celery/Redis)** 도입.<br>• 사용자에게는 `ACK`만 먼저 보내고 백그라운드 처리. |
+| **V2 Bottleneck** | **SD 1.5** (Frontalization) | ~3.0s | • **Diffusion Denoising**: 고해상도 이미지를 생성하기 위해 20~30회의 Denoising Step 필요. | ✅ **Serverless GPU (Auto-scaling)**.<br>• 트래픽 폭증 시 GPU 인스턴스를 자동으로 늘려 처리량(Throughput) 방어. |
 
 ---
 
-## 7. 멀티스텝 도입 이점 및 서비스 관련성
+### 8.4 추출 대상 속성 정의 (Feature Extraction Attributes)
 
-### 7.1 멀티스텝 도입으로 기대되는 이점
+파이프라인 Step 3에서 추출할 **주요 속성**은 다음과 같습니다:
 
-| 이점 | 상세 설명 | 실제 적용 사례 |
-|------|----------|--------------|
-| **Early Exit** | 어뷰징 이미지는 Step 5에서 차단 → 이후 GPU 작업 불필요 | 부적절 이미지 5%가 즉시 필터링되어 GPU 비용 5% 절감 |
-| **비동기 UX** | 무거운 작업(정면화 3초)을 백그라운드로 분리 | 사용자는 "업로드 성공" 즉시 확인, 결과는 알림으로 |
-| **단계별 최적화** | 각 Step에 가장 적합한 모델 선택 | NSFW에는 경량 NudeNet, 캡션에는 강력한 BLIP-2 |
-| **모델 교체 용이** | V1→V2 전환 시 VTON Step만 추가 | 기존 Pipeline 수정 최소화 |
-| **디버깅 용이** | 어느 Step에서 오류 발생했는지 추적 가능 | 로그에 Step별 결과 기록 |
+| 속성 | 설명 | 예시 값 |
+|:---:|------|---------|
+| **Category** | 의류 대분류 | `t-shirt`, `pants`, `coat` |
+| **Color** | 주요 색상 | `black`, `navy`, `beige` |
+| **Material** | 소재 | `cotton`, `denim`, `wool` |
+| **Style Tag** | 스타일 키워드 | `casual`, `formal`, `sporty` |
 
-### 7.2 서비스 요구와의 관련성
-
-| 서비스 요구 | 멀티스텝 적용 방식 |
-|------------|------------------|
-| **빠른 응답 (UX)** | 어뷰징 체크(75ms)만 동기, 나머지는 비동기 |
-| **비용 효율** | Step별 과금 → 불필요한 작업 조기 중단 |
-| **다양한 이미지 지원** | Step 6.1에서 분류 후 유형별 분기 처리 |
-| **정확한 검색** | 멀티모달 임베딩(이미지+텍스트) 조합 |
-| **가상 착용 제공** | Pipeline 5를 독립 모듈로 추가 |
-
-### 7.3 결론
-
-본 서비스는 **복잡한 이미지 처리 + 자연어 기반 추천 + 이미지 생성**이 결합된 서비스로, **멀티스텝 파이프라인 도입이 필수적**입니다.
-
-단일 모델 호출로는:
-- ❌ 어뷰징 이미지 필터링 불가
-- ❌ 착용샷→정면화 변환 불가
-- ❌ 벡터 검색 + LLM 조합의 분리 불가
-- ❌ 비동기 UX 제공 불가
-
-멀티스텝 도입으로:
-- ✅ 8단계 파이프라인으로 복잡한 작업 체계화
-- ✅ 각 단계별 최적 모델/도구 적용
-- ✅ 비용 최적화 및 Early Exit 구현
-- ✅ 버전별(V1/V2/V3) 점진적 기능 확장 용이
+> 📌 **세부 값 리스트**는 따로 작성 예정
 
 ---
+
+### 8.5 예외 처리 정책 (Error Handling Policy)
+
+| 단계 | 예외 상황 | 처리 정책 |
+|:---:|----------|----------|
+| **Step 1 (YOLO)** | 의류 감지 실패 (Confidence < 0.5) | ❌ **에러 반환** (`NO_ITEM_DETECTED`) |
+| **Step 2 (GrabCut)** | 배경 제거 후 유효 영역 < 10% | ⚠️ **경고 + YOLO 마스크 사용** |
+| **Step 3 (CLIP/BLIP)** | 분류 신뢰도 < 0.3 | ⚠️ **"Unknown" 태그 부여** |
+
+> 💡 **설계 원칙**: 탐지 실패는 치명적(에러 리턴), 정제/분류 실패는 품질 저하(경고 후 진행)
