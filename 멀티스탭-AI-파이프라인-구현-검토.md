@@ -1318,68 +1318,84 @@ flowchart LR
     E5 -->|False| END((End))
 ```
 
-## 상태 스키마 (TypedDict)
-
-```mermaid
-classDiagram
-    class GraphState {
-        +str user_id
-        +str session_id
-        +str raw_query
-        +ParsedIntent intent
-        +dict candidates
-        +list outfits
-        +list image_urls
-        +str error_message
-        +int retry_count
-        +list conversation_history
-    }
+flowchart TD
+    START((시작)) --> LOAD[데이터 준비]
     
-    class ParsedIntent {
-        +str occasion
-        +str style
-        +list constraints
-        +str season
-        +list optional_categories
-        +int price_max
-        +str brand
-    }
-    
-    class OutfitCombination {
-        +str top_id
-        +str bottom_id
-        +str shoes_id
-        +str outer_id
-        +str reason
-        +str fallback_notice
-    }
-    
-    GraphState --> ParsedIntent
-    GraphState --> OutfitCombination
-```
-
-## V1 vs V3 파이프라인 비교
-
-```mermaid
-flowchart LR
-    subgraph V1[V1: LangChain 선형]
-        A1[파싱] --> A2[검색] --> A3[조합] --> A4[합성] --> A5[응답]
+    subgraph DataPrep[Data Preparation]
+        LOAD --> L1[옷장 메타 로드]
+        LOAD --> L2[선호도 로드]
+        LOAD --> L3[히스토리 로드]
+        L1 --> CACHE[(Context Cache)]
+        L2 --> CACHE
+        L3 --> CACHE
     end
     
-    subgraph V3[V3: LangGraph 그래프]
-        B1[파싱] --> B2{성공?}
-        B2 -->|Y| B3[검색]
-        B2 -->|N| B6[재질문]
-        B3 --> B4{충분?}
-        B4 -->|Y| B5[조합]
-        B4 -->|N| B7[fallback]
-        B5 --> B8{유효?}
-        B8 -->|Y| B9[합성]
-        B8 -->|N| B10[재시도]
-        B7 --> B5
-        B10 --> B5
-        B9 --> B11[응답]
-        B11 --> B12{멀티턴?}
-        B12 -->|Y| B13[세션저장]
+    CACHE --> INPUT[사용자 쿼리]
+    
+    subgraph Parse[Phase 1: 의도 파싱 - 병렬]
+        INPUT --> P1[TPO Parser]
+        INPUT --> P2[Constraint Parser]
+        INPUT --> P3[Filter Parser]
+        P1 --> MERGE1[파싱 결과 병합]
+        P2 --> MERGE1
+        P3 --> MERGE1
     end
-```
+    
+    MERGE1 --> CACHE_CHK{캐시 히트?}
+    CACHE_CHK -->|Hit| CACHED[캐시 결과]
+    CACHE_CHK -->|Miss| SEARCH
+    
+    subgraph Search[Phase 2: 검색 - 병렬]
+        SEARCH --> S1[상의 검색]
+        SEARCH --> S2[하의 검색]
+        SEARCH --> S3[신발 검색]
+        SEARCH --> S4[아우터 검색]
+        S1 --> MERGE2[검색 결과 병합]
+        S2 --> MERGE2
+        S3 --> MERGE2
+        S4 --> MERGE2
+    end
+    
+    MERGE2 --> ENOUGH{결과 충분?}
+    ENOUGH -->|No| EXTERNAL[외부 API Fallback]
+    EXTERNAL --> MERGE2
+    ENOUGH -->|Yes| COMBO
+    
+    subgraph Evaluate[Phase 3: 평가 - 병렬 Map]
+        COMBO[조합 생성] --> E1[Color Scorer]
+        COMBO --> E2[Style Scorer]
+        COMBO --> E3[TPO Scorer]
+        COMBO --> E4[Season Scorer]
+        E1 --> REDUCE[점수 종합 - Reduce]
+        E2 --> REDUCE
+        E3 --> REDUCE
+        E4 --> REDUCE
+    end
+    
+    REDUCE --> TOP3[Top 3 선정]
+    
+    subgraph QA[Phase 4: 품질 검증 - 순환]
+        TOP3 --> EDITOR[Editor Agent]
+        EDITOR --> CRITIC{Critic Agent}
+        CRITIC -->|부적합| RETRY{재시도?}
+        RETRY -->|Yes| EDITOR
+        RETRY -->|No| FORCE[강제 출력]
+    end
+    
+    CRITIC -->|승인| SYNTH
+    FORCE --> SYNTH
+    CACHED --> SYNTH
+    
+    subgraph Synthesis[Phase 5: 이미지 합성 - 병렬]
+        SYNTH --> IMG1[코디1 합성]
+        SYNTH --> IMG2[코디2 합성]
+        SYNTH --> IMG3[코디3 합성]
+        IMG1 --> FINAL[결과 병합]
+        IMG2 --> FINAL
+        IMG3 --> FINAL
+    end
+    
+    FINAL --> SESSION{멀티턴?}
+    SESSION -->|Yes| SAVE[세션 저장]
+    SESSION -->|No| END1
+    SAVE --> END1((종료))
