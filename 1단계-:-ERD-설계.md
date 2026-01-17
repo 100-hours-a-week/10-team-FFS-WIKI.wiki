@@ -7,7 +7,7 @@ ERD cloud : https://www.erdcloud.com/d/W7FTPYK3Y85ckBu5A
 <br><br>
 
 ### 테이블 정의서
-24개 테이블 정의에 대한 내용을 담은 문서입니다. 테이블 스펙과 인덱스 설정에 관한 내용을 담았습니다.
+26개 테이블 정의에 대한 내용을 담은 문서입니다. 테이블 스펙과 인덱스 설정에 관한 내용을 담았습니다.
 <br><br>
 링크 : https://github.com/100-hours-a-week/10-team-FFS-WIKI/wiki/%ED%85%8C%EC%9D%B4%EB%B8%94-%EC%A0%95%EC%9D%98%EC%84%9C
 
