@@ -3,7 +3,7 @@ ERD 구성과 테이블 정의서 문서, 그리고 저희팀이 설계과정에
 
 ### ERD 사진 및 링크
 ERD cloud : https://www.erdcloud.com/d/W7FTPYK3Y85ckBu5A
-<img width="2000" height="1000" alt="KTB_10_옷장관리 (11)" src="https://github.com/user-attachments/assets/7ca23bec-a407-4991-b516-7301482405c5" />
+<img width="2000" height="600" alt="KTB_10_옷장관리 (11)" src="https://github.com/user-attachments/assets/7ca23bec-a407-4991-b516-7301482405c5" />
 <br><br>
 
 ### 테이블 정의서
