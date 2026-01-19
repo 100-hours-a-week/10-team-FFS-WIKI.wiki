@@ -374,8 +374,8 @@ ENTRYPOINT ["java", "-jar", "app.jar"]
 
 - 4.1 전체 아키텍처 다이어그램
     
-    
-<img width="938" height="1302" alt="image" src="https://github.com/user-attachments/assets/7f689f40-3fb2-4b02-97d3-cac0d3b47e01" />
+   
+<img width="673" height="701" alt="스크린샷 2026-01-19 오후 2 46 07" src="https://github.com/user-attachments/assets/fe982e6e-4997-435f-b85a-998654899bc8" />
     
 - 4.2 네트워크 및 서브넷 구성
     - 1) 서브넷은 역할(공개/비공개)과 계층(엣지/애플리케이션/데이터) 기준으로 구성한다.
