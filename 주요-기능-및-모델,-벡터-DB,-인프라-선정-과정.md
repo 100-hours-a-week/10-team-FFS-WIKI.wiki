@@ -1029,3 +1029,37 @@ scheduler.start()
 >
 > 콜드 스타트 문제는 5분 간격 웜업 핑으로 해결했습니다. 약간의 비용이 추가되지만, 사용자 경험을 위해 필요한 트레이드오프였습니다.
 
+
+## [ADR-009] 정면화(Frontalization) 모델 선택
+
+**예상 도입 버전**: V2
+
+| Date | Status | 비고 |
+|------|--------|------|
+| 2026-01-20 | In Progressed | ControlNet 한계 확인 후 IP-Adapter 전환 검토 |
+
+### 1. 배경 및 문제 정의
+**문제**: 사용자가 옷을 대충 찍어서 올렸을 때(구겨짐, 측면샷), 이를 깔끔하게 펴진 **정면 누끼컷(Flat lay)**으로 변환해야 함.
+**배경**:
+- 단순히 배경만 지우는 것이 아니라, 옷의 구김을 펴고 형태를 바로잡아야(Rectification) 함.
+- 원본의 **패턴(체크무늬 등)과 재질**은 유지하되, **형태(Shape)**는 변형해야 하는 난제.
+
+### 2. 고려 대상 (Candidates)
+
+| 순서 | 후보 | 메커니즘 | VRAM (Est.) | 특징 |
+|------|------|--------|-------------|------|
+| 1 | **ControlNet (Canny/Depth)** | Spatial Copy (공간 복제) | **~1.5 GB** (중간) | 픽셀 위치를 강력하게 보존 → **구겨진 옷을 펴지 못함**. |
+| 2 | **IP-Adapter Plus** | Feature Injection (특징 주입) | **~4.0 GB** (높음) | 공간 정보 무시, 스타일/재질만 추출 → **옷 펴기(Unfolding) 가능**. |
+| 3 | T2I-Adapter | Lightweight Control | **~0.3 GB** (매우 낮음) | ControlNet의 경량화 버전. 성능이 낮아 디테일 뭉개짐. |
+| 4 | Reference-Only | Attention Injection | 0 GB (모델 없음) | 추가 모델 없이 Attention만 조작. 품질 불안정. |
+
+### 3. 의사결정 근거 (Technical Deep Dive)
+
+**기술적 비교: 왜 ControlNet은 실패하는가?**
+*   **ControlNet**: 원본 이미지 위에 **기름종이(Tracing Paper)**를 대고 그리는 것과 같습니다. 구겨진 주름 라인(Canny Edge)을 그대로 따르므로, 옷을 물리적으로 펼 수가 없습니다.
+*   **IP-Adapter**: 옷의 **원단 샘플(Fabric Swatch)**만 AI에게 보여주고, "이 원단으로 정면 셔츠를 그려줘"라고 시키는 것과 같습니다. 픽셀 위치에 구애받지 않으므로 구김을 다림질하듯 펼 수 있습니다.
+
+### 4. 결정
+**V2 전략**: **IP-Adapter Plus (ViT-H)**
+- **이유**: VRAM을 ~2.5GB(ViT-H 인코더) 더 쓰더라도, **"구겨진 옷을 펴는(Unfolding)"** 목적을 달성할 수 있는 유일한 대안.
+- **Trade-off**: 인프라 비용 증가 vs 사용자 경험(깔끔한 옷장) 향상 중 후자를 선택.
