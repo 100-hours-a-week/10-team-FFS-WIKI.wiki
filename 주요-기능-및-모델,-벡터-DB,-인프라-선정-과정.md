@@ -537,10 +537,75 @@ for category in required_categories + optional_categories:
   ]
 }
 ```
+---
+
+## [ADR-006] 어뷰징 방지 및 품질 필터 전략
+
+**예상 도입 버전**: V1
+
+| Date | Status | 비고 |
+|------|--------|------|
+| 2026-01-20 | In Progress | WD14 Tagger 및 dHash 도입 확정 |
+
+### 1. 배경 및 문제 정의
+**문제**: 사용자가 부적절한 이미지(성인물)나 중복된 이미지를 업로드할 경우 시스템 자원 낭비 및 서비스 품질 저하 발생.
+**배경**:
+- V1 단계에서 GPU 낭비를 막기 위한 가벼운 중복 체크 필요.
+- 패션 도메인(옷인지 여부)과 NSFW(성인물) 체크 동시 필요.
+
+### 2. 고려 대상 (Candidates)
+
+#### 2.1 중복 감지 (Duplicate Detection)
+| 순서 | 후보 | 설명 | 장점 | 단점 |
+|------|------|------|------|------|
+| 1 | **dHash (Difference Hash)** | 이미지 지문 비교 | CPU 처리, 매우 빠름(3ms) | 크롭/회전 시 불일치 |
+| 2 | pHash (Perceptual Hash) | 주파수 변환 기반 | dHash보다 변형에 더 강함 | dHash보다 약간 느림 |
+| 3 | MD5 / SHA256 | 파일 바이너리 해시 | 완전 동일 파일 100% 감지 | 1픽셀만 달라도 다르게 인식 |
+| 4 | Fashion-CLIP | 의미적 임베딩 비교 | 옷의 '스타일' 중복 감지 가능 | GPU 소모, 단순 중복엔 과잉 스펙 |
+
+#### 2.2 유해성 필터 (Safety/NSFW Filter)
+| 순서 | 후보 | 모델 ID / 스펙 | VRAM (Est.) | 특징 | 비고 |
+|------|------|----------------|-------------|------|------|
+| 1 | **WD14 Tagger** | `wd-v1-4-convnetx` | **~350 MB** | **도메인+NSFW 통합** | 효율 1위 |
+| 2 | **Falcons.ai** | `Falconsai/nsfw_image_detection` | **~340 MB** | 오탐률 저조(0.4%) | 도메인 필터 없음 |
+| 3 | SD Safety Checker | `CompVis/safety-checker` | **~1.2 GB** | 표준(ViT-Large) | 무거움 |
+| 4 | NudeNet | `NudeNet Classifier` | ~500 MB | 전용 모듈 | 오탐률 이슈 |
+
+#### 2.3 도메인 필터 (Domain Filter - Is this clothing?)
+*Falcons.ai 등 전용 NSFW 모델 사용 시, "이것이 옷인가?"를 판단하기 위해 별도로 필요한 모델군입니다.*
+
+| 순서 | 후보 | 모델 ID / 방식 | VRAM (Est.) | 장점 | 단점 |
+|------|------|----------------|-------------|------|------|
+| A | **CLIP Zero-shot** | `openai/clip-vit-base-patch32` | **~600 MB** | 별도 학습 불필요 | 추가 메모리 소모 |
+| B | **YOLOv8 Classify** | `yolov8n-cls` | **~200 MB** | 가장 빠름 (Nano) | 학습 데이터셋 필요 |
+| C | **MobileNetV3** | `mobilenet_v3_small` | **< 100 MB** | CPU 가능 (초경량) | 학습 필요 |
+| D | **DINOv2** | `facebook/dinov2-small` | **~400 MB** | SOTA 객체 인식률 | 파인튜닝 권장 |
+
+### 3. 의사결정 기준
+- **Latency**: 100ms 미만 (사용자 경험).
+- **VRAM Total**: 메인 모델에 영향을 주지 않는 범위 (500MB-1GB 이하 권장).
+- **Accuracy**: '옷을 입은 사진'을 성인물로 오판하지 않는 정확도.
+
+### 4. 의사결정 근거
+- **중복 체크**: **dHash** (CPU 처리로 GPU 0MB 소모).
+- **Safety 비교**:
+    - **SD Safety Checker (1.2GB)**: 너무 무겁습니다 (WD14의 4배). V1 인프라에 부담.
+    - **Falcons.ai (340MB)**: 가볍고 성능 좋지만, **도메인 필터**가 없습니다.
+    - 이를 보완하려면 `Falcons(340MB) + CLIP(600MB)` = **약 1GB**가 필요합니다.
+- **최종 선택 (WD14)**:
+    - **WD14**는 혼자서 **350MB**만으로 **Safety + Domain**을 모두 해결합니다.
+    - 인프라 효율성 측면에서 압도적입니다.
+
+### 5. 결정
+**V1 전략**: **dHash (L1) + WD14 Tagger (L2)**
+1.  **L1**: dHash로 이미지 지문 비교하여 캐시된 중복 차단.
+2.  **L2**: WD14 Tagger로 패션 관련 태그(shirt, dress 등) 없으면 차단 & NSFW 등급이면 차단.
+
+
 
 ---
 
-## [ADR-006] 벡터 데이터베이스 선택
+## [ADR-007] 벡터 데이터베이스 선택
 
 **예상 도입 버전**: V1
 
@@ -745,7 +810,7 @@ Qdrant
 
 ---
 
-## [ADR-007] GPU 인프라 및 호스팅 전략
+## [ADR-008] GPU 인프라 및 호스팅 전략
 
 **예상 도입 버전**: V1
 
