@@ -874,6 +874,7 @@ Qdrant
 | **Qwen-2.5-14B** | INT8 | ~14GB | LLM (의도 파싱, 조합 생성, 설명) |
 | BLIP-2 / VLM | FP16 | ~4-10GB | 이미지 캡셔닝 |
 | Sentence-BERT | FP32 | ~1GB | 텍스트 임베딩 (CPU 가능) |
+| WD 14 Tagger | FP16 ONNX | ~0.35GB | 어뷰징(도메인+NSFW) |
 | **총합** | | **~18-24GB** | |
 
 → **RTX 4090 (24GB)로 충분**, A100은 오버스펙
