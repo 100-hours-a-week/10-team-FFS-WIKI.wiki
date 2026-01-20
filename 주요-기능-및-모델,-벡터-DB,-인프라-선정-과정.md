@@ -1029,6 +1029,7 @@ scheduler.start()
 >
 > 콜드 스타트 문제는 5분 간격 웜업 핑으로 해결했습니다. 약간의 비용이 추가되지만, 사용자 경험을 위해 필요한 트레이드오프였습니다.
 
+---
 
 ## [ADR-009] 정면화(Frontalization) 모델 선택
 
@@ -1036,7 +1037,7 @@ scheduler.start()
 
 | Date | Status | 비고 |
 |------|--------|------|
-| 2026-01-20 | In Progressed | ControlNet 한계 확인 후 IP-Adapter 전환 검토 |
+| 2026-01-20 | In Progress | ControlNet 한계 확인 후 IP-Adapter 전환 검토 |
 
 ### 1. 배경 및 문제 정의
 **문제**: 사용자가 옷을 대충 찍어서 올렸을 때(구겨짐, 측면샷), 이를 깔끔하게 펴진 **정면 누끼컷(Flat lay)**으로 변환해야 함.
@@ -1063,3 +1064,30 @@ scheduler.start()
 **V2 전략**: **IP-Adapter Plus (ViT-H)**
 - **이유**: VRAM을 ~2.5GB(ViT-H 인코더) 더 쓰더라도, **"구겨진 옷을 펴는(Unfolding)"** 목적을 달성할 수 있는 유일한 대안.
 - **Trade-off**: 인프라 비용 증가 vs 사용자 경험(깔끔한 옷장) 향상 중 후자를 선택.
+
+
+---
+## [ADR-010] 가상 착용(VTON) 모델 선택
+
+**예상 도입 버전**: V1 / V2
+
+| Date | Status | 비고 |
+|------|--------|------|
+| 2026-01-20 | In Progress | V1 API, V2 자체 구축 검토 |
+
+### 1. 배경 및 문제 정의
+**문제**: 사용자 아이템을 모델에 입히는 가상 착용(VTON) 기능을 어떻게 구현할 것인가?
+
+### 2. 고려 대상
+1.  **Nano Banana Pro (API)**: Google Cloud 지원. 안정적.
+2.  **IDM-VTON (Local)**: 최신 SOTA. VRAM 16GB+.
+3.  **Stable Diffusion 1.5 + ControlNet**: 구형, 품질 낮음.
+
+### 5. 결정
+**V1 전략**: **Nano Banana Pro (External API)**
+- **역할**: 합성 요청 시 외부 API 호출.
+- **이유**: V1에서는 인프라 복잡도를 낮추고 안정성을 확보하기 위함. 사용자가 적을 때 건당 과금이 유리.
+
+**V2 전략**: **자체 구축 (IDM-VTON or SDXL) 검토 중 **
+- 트래픽 증가 및 전용 GPU 서버 확보 시 자체 호스팅으로 전환하여 단가 절감.
+---
