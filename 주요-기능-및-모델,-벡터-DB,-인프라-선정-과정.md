@@ -175,7 +175,7 @@
 
 **선택 이유**:
 1. TPO 의미 검색에 강함 (텍스트 기반)
-2. 한국어 지원 모델 존재 (multilingual-e5, ko-sroberta 등)
+2. 한국어 지원 모델 존재 (multilingual-e5)
 3. V1 빠른 검증에 적합 (단순 구조)
 4. 캡셔닝 모델 변경해도 임베딩 파이프라인 유지 가능
 
@@ -184,7 +184,6 @@
 - Qdrant Named Vectors로 이미지+텍스트 둘 다 저장
 
 **미결정 사항**:
-- 구체적 텍스트 임베딩 모델 (multilingual-e5-base vs ko-sroberta 등)
 - Qdrant 벡터 차원 (768 vs 384)
 
 ---
@@ -345,7 +344,7 @@ for category in required_categories + optional_categories:
 |------|----------|------------|
 | V1 | 5단계 기본 파이프라인 | LangChain 또는 순수 Python |
 | V2 | 멀티턴 대화, 캐싱 | LangGraph 도입 검토 |
-| V3 | 개인화 (선호도 학습) | 사용자 임베딩 추가 |
+| V3 | 개인화 (선호도 학습) 미정 | 사용자 임베딩 추가 미정 |
 
 ---
 
@@ -390,7 +389,7 @@ for category in required_categories + optional_categories:
 
 **현재 아키텍처**:
 ```
-[이미지 분석] - BLIP-2/VLM (비전)
+[이미지 분석] - VLM (비전)
 [코디 추천] - Qwen-2.5-14B (LLM)
 ```
 
