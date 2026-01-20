@@ -26,10 +26,10 @@
 |------|------|------|----------|----------|
 | 1 | blip2-opt-2.7b | BLIP-2 기본 경량 모델 | ~8GB VRAM, 빠름 | 캡션 품질 제한적 |
 | 2 | blip2-opt-6.7b | BLIP-2 중간 크기 | 균형잡힌 성능 | ~16GB VRAM |
-| 3 | **blip2-flan-t5-xl** | Flan-T5 기반, 지시 따르기 좋음 | 프롬프트 엔지니어링 가능 | **TPO/소재 추출 실패 확인** |
+| 3 | blip2-flan-t5-xl | Flan-T5 기반, 지시 따르기 좋음 | 프롬프트 엔지니어링 가능 | **TPO/소재 추출 실패 확인** |
 | 4 | hannalaguilar/blip-all-clothing | BLIP v1 패션 파인튜닝 | 패션 도메인 특화 | BLIP-2 대비 구조 구식 |
 | 5 | LLaVA-v1.5-7b | LLM 기반 VLM | 추론 능력 우수 | ~14GB VRAM |
-| 6 | Florence-2 | MS 경량 비전 모델 | 매우 가벼움 (~2-4GB) | TPO 추론 제한적 |
+| 6 | Florence-2 | MS 경량 비전 모델 | 매우 가벼움 (~2-4GB), 추론 가능 |  |
 | 7 | Qwen2.5-VL-7B | 알리바바 멀티모달 | 한국어 지원, 추론 강함 | ~10GB VRAM |
 
 ### 3. 의사결정 기준
