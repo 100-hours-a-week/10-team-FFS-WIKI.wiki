@@ -544,7 +544,7 @@ for category in required_categories + optional_categories:
 
 | Date | Status | 비고 |
 |------|--------|------|
-| 2026-01-20 | In Progress | WD14 Tagger 및 dHash 도입 검토 |
+| 2026-01-21 | In Progress | WD14 Tagger 및 Marqo-FashionSigLIP 도입 검토 |
 
 ### 1. 배경 및 문제 정의
 **문제**: 사용자가 부적절한 이미지(성인물)나 중복된 이미지를 업로드할 경우 시스템 자원 낭비 및 서비스 품질 저하 발생.
@@ -562,28 +562,6 @@ for category in required_categories + optional_categories:
 | 3 | MD5 / SHA256 | 파일 바이너리 해시 | 완전 동일 파일 100% 감지 | 1픽셀만 달라도 다르게 인식 |
 | 4 | Fashion-CLIP | 의미적 임베딩 비교 | 옷의 '스타일' 중복 감지 가능 | GPU 소모, 단순 중복엔 과잉 스펙 |
 
-##### 2.1.1 어뷰징 Fashin-CLIP
-
-모델명 | 파라미터 수 (Params) | 추론 속도 (Inference) | 메모리 점유 (VRAM)
--- | -- | -- | --
-FC 2.0 (ViT-B/32) | 151.3M | 10.49ms | 2223.0MB
-FC 2.0 (ViT-L/14) | 427.6M | 15.51ms | 2223.0MB
-Marqo-FC (ViT-B/16) | 149.6M | 9.74ms | 1361.6MB
-Marqo-FashionSigLIP | 203.2M | 7.99ms | 1361.6MB
-
-
-Pair | 유형 (Type) | FC 2.0 (B/32) | FC 2.0 (L/14) | Marqo-FC (B/16) | Marqo-SigLIP
--- | -- | -- | -- | -- | --
-Pair 1 vs 2 | Different | 0.5141 | 0.4696 | 0.3864 | 0.5221
-Pair 1 vs 3 | Different | 0.6057 | 0.5108 | 0.4992 | 0.5677
-Pair 1 vs 4 | Different | 0.7956 | 0.7642 | 0.8284 | 0.8183
-Pair 2 vs 3 | Different | 0.6155 | 0.5649 | 0.4609 | 0.5782
-Pair 2 vs 4 | Different | 0.5744 | 0.5577 | 0.4005 | 0.5702
-Pair 3 vs 4 | Different | 0.6490 | 0.6230 | 0.5215 | 0.6427
-Pair 1 vs 1_1 | Same | 0.7662 | 0.9138 | 0.8043 | 0.8784
-Pair 2 vs 2_2 | Same | 0.8879 | 0.8982 | 0.8827 | 0.9366
-Pair 3 vs 3_1 | Same | 0.9063 | 0.8766 | 0.8903 | 0.8976
-Pair 5 vs 6 | Same | 0.8467 | 0.9186 | 0.8653 | 0.8794
 
 
 
@@ -606,12 +584,38 @@ Pair 5 vs 6 | Same | 0.8467 | 0.9186 | 0.8653 | 0.8794
 | D | **DINOv2** | `facebook/dinov2-small` | **~400 MB** | SOTA 객체 인식률 | 파인튜닝 권장 |
 
 ### 3. 의사결정 기준
-- **Latency**: 100ms 미만 (사용자 경험).
+- **Latency**: 장당 100ms 미만 (사용자 경험).
 - **VRAM Total**: 메인 모델에 영향을 주지 않는 범위 (500MB-1GB 이하 권장).
 - **Accuracy**: '옷을 입은 사진'을 성인물로 오판하지 않는 정확도.
 
 ### 4. 의사결정 근거
-- **중복 체크**: **dHash** (CPU 처리로 GPU 0MB 소모).
+- **중복 체크**: 
+    - **dHash** 및 **pHash** 방식을 고려했으나 1/21 임베딩 모델과 비교했을 때 잘 체크를 못한다.
+- 어뷰징 Fashin-CLIP 테스트 결과
+
+모델명 | 파라미터 수 (Params) | 추론 속도 (Inference) | 메모리 점유 (VRAM)
+-- | -- | -- | --
+FC 2.0 (ViT-B/32) | 151.3M | 10.49ms | 577.08 MB
+FC 2.0 (ViT-L/14) | 427.6M | 15.51ms | 1631.23 MB
+Marqo-FC (ViT-B/16) | 149.6M | 9.74ms | 570.78 MB
+Marqo-FashionSigLIP | 203.2M | 7.99ms | 774.98 MB
+
+
+Pair | 유형 (Type) | FC 2.0 (B/32) | FC 2.0 (L/14) | Marqo-FC (B/16) | Marqo-SigLIP
+-- | -- | -- | -- | -- | --
+Pair 1 vs 2 | Different | 0.5141 | 0.4696 | 0.3864 | 0.5221
+Pair 1 vs 3 | Different | 0.6057 | 0.5108 | 0.4992 | 0.5677
+Pair 1 vs 4 | Different | 0.7956 | 0.7642 | 0.8284 | 0.8183
+Pair 2 vs 3 | Different | 0.6155 | 0.5649 | 0.4609 | 0.5782
+Pair 2 vs 4 | Different | 0.5744 | 0.5577 | 0.4005 | 0.5702
+Pair 3 vs 4 | Different | 0.6490 | 0.6230 | 0.5215 | 0.6427
+Pair 1 vs 1_1 | Same | 0.7662 | 0.9138 | 0.8043 | 0.8784
+Pair 2 vs 2_2 | Same | 0.8879 | 0.8982 | 0.8827 | 0.9366
+Pair 3 vs 3_1 | Same | 0.9063 | 0.8766 | 0.8903 | 0.8976
+Pair 5 vs 6 | Same | 0.8467 | 0.9186 | 0.8653 | 0.8794
+    - 수정 사항 : Hash 방식 대신 Marqo-FashionSigLIP 모델이 추론속도, 성능, VRAM 고려했을때 가장 적절하다고 판단함
+
+
 - **Safety 비교**:
     - **SD Safety Checker (1.2GB)**: 너무 무겁습니다 (WD14의 4배). V1 인프라에 부담.
     - **Falcons.ai (340MB)**: 가볍고 성능 좋지만, **도메인 필터**가 없습니다.
