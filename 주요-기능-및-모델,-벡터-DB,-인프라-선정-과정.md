@@ -568,8 +568,8 @@ for category in required_categories + optional_categories:
 -- | -- | -- | --
 FC 2.0 (ViT-B/32) | 151.3M | 10.49ms | 2223.0MB
 FC 2.0 (ViT-L/14) | 427.6M | 15.51ms | 2223.0MB
-Marqo-FC (ViT-B/16) | 149.6M | 9.74ms | -
-Marqo-FashionSigLIP | 203.2M | 7.99ms | -
+Marqo-FC (ViT-B/16) | 149.6M | 9.74ms | 1361.6MB
+Marqo-FashionSigLIP | 203.2M | 7.99ms | 1361.6MB
 
 
 Pair | 유형 (Type) | FC 2.0 (B/32) | FC 2.0 (L/14) | Marqo-FC (B/16) | Marqo-SigLIP
