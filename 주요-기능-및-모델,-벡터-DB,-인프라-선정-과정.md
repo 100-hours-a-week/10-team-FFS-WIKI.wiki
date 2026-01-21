@@ -591,7 +591,7 @@ for category in required_categories + optional_categories:
 ### 4. 의사결정 근거
 - **중복 체크**: 
     - **dHash** 및 **pHash** 방식을 고려했으나 1/21 임베딩 모델과 비교했을 때 잘 체크를 못한다.
-    - 수정 사항 : Hash 방식 대신 Marqo-FashionSigLIP 모델이 추론속도, 성능, VRAM 고려했을때 가장 적절하다고 판단함
+    - 수정 사항 : Hash 방식 대신 Marqo-FC (B/16) 모델이 정밀도와 재현율을 같이 고려한 F1-Score 고려했을 때 가장 낫다고 판단
 - 어뷰징 Fashin-CLIP 테스트 결과
 
 모델명 | 파라미터 수 (Params) | 추론 속도 (Inference) | 메모리 점유 (VRAM)
