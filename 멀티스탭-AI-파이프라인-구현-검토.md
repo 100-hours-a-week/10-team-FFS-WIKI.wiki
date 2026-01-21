@@ -311,10 +311,10 @@ flowchart TD
     START([쇼핑 검색 쿼리]) --> PARSE
     
     subgraph Shopping["쇼핑 추천"]
-        PARSE["Step 1: 쿼리 분석<br/>LLM"]
-        SEARCH["Step 2: 상품 검색<br/>커머스 VectorDB"]
-        COMBINE["Step 3: 코디 조합<br/>내 옷 + 상품 매칭"]
-        VTON["Step 4: 가상 착용<br/>VTON API"]
+        PARSE["Step 1: 쿼리 분석 LLM"]
+        SEARCH["Step 2: 상품 검색 커머스 VectorDB"]
+        COMBINE["Step 3: 코디 조합 내 옷 + 상품 매칭"]
+        VTON["Step 4: 가상 착용 VTON API"]
     end
     
     PARSE --> SEARCH --> COMBINE --> VTON
