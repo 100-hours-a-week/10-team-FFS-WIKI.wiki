@@ -563,7 +563,7 @@ for category in required_categories + optional_categories:
 | 4 | Fashion-CLIP | 의미적 임베딩 비교 | 옷의 '스타일' 중복 감지 가능 | GPU 소모, 단순 중복엔 과잉 스펙 |
 
 ##### 2.1.1 어뷰징 Fashin-CLIP
-<html><head></head><body>
+
 모델명 | 파라미터 수 (Params) | 추론 속도 (Inference) | 메모리 점유 (VRAM)
 -- | -- | -- | --
 FC 2.0 (ViT-B/32) | 151.3M | 10.49ms | 2223.0MB
@@ -571,9 +571,7 @@ FC 2.0 (ViT-L/14) | 427.6M | 15.51ms | 2223.0MB
 Marqo-FC (ViT-B/16) | 149.6M | 9.74ms | -
 Marqo-FashionSigLIP | 203.2M | 7.99ms | -
 
-</body></html>
 
-<html><head></head><body>
 Pair | 유형 (Type) | FC 2.0 (B/32) | FC 2.0 (L/14) | Marqo-FC (B/16) | Marqo-SigLIP
 -- | -- | -- | -- | -- | --
 Pair 1 vs 2 | Different | 0.5141 | 0.4696 | 0.3864 | 0.5221
@@ -587,7 +585,7 @@ Pair 2 vs 2_2 | Same | 0.8879 | 0.8982 | 0.8827 | 0.9366
 Pair 3 vs 3_1 | Same | 0.9063 | 0.8766 | 0.8903 | 0.8976
 Pair 5 vs 6 | Same | 0.8467 | 0.9186 | 0.8653 | 0.8794
 
-</body></html>
+
 
 #### 2.2 유해성 필터 (Safety/NSFW Filter)
 | 순서 | 후보 | 모델 ID / 스펙 | VRAM (Est.) | 특징 | 비고 |
