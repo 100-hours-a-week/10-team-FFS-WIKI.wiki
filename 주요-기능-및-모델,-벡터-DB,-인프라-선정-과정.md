@@ -1,90 +1,378 @@
-# [ADR-001] 비전 모델 선택 – 캡션 생성 및 속성 추출
+## [ADR-001] 비전 모델 선택 - 캡션 생성 및 속성 추출
 
-- **예상 도입 버전**: V1 (MVP)  
-- **최종 수정일**: 2026-01-22  
-- **상태**: In Progress (실험 단계)
+**예상 도입 버전**: V1
 
 ---
 
-## 1. 배경 및 문제 정의
+### 1. 배경 및 문제 정의
 
-디지털 옷장 서비스의 핵심은 사용자가 업로드한 이미지에서 **추상적인 맥락(TPO, 스타일)**과 **물리적 특징(재질, 카테고리)**을 얼마나 정확하게 추출하느냐에 있다.
+**문제**: 사용자가 업로드한 옷 이미지에서 코디 추천에 필요한 캡션과 메타데이터를 어떻게 추출할 것인가?
 
-본 문서는 초기 도입 모델(BLIP-2)의 한계를 **정량적으로 검증**하고, 고성능 VLM(Vision-Language Model)으로의 전환을 통해 **추론 품질과 리소스 효율성의 균형점을 확보**하는 과정을 다룬다.
+**필요한 출력**:
+| 항목 | 예시 | 용도 |
+|------|------|------|
+| 캡션 | "흰색 면 소재 버튼다운 셔츠" | 임베딩 생성, 검색 |
+| 카테고리 | 상의 > 셔츠 | 필터링, 슬롯 매칭 |
+| 색상 | 흰색, 화이트 | 코디 조화 판단 |
+| 소재 | 면, 코튼 | TPO 적합성 판단 |
+| TPO 추론 | 비즈니스 캐주얼, 포멀 | 상황별 추천 |
 
----
+**제약 조건**:
+- RunPod RTX 4090 (24GB VRAM) 환경
+- Qwen-2.5-14B (LLM)과 동시 로드 필요 → 비전 모델에 할당 가능한 VRAM ~8GB 이하 권장
+- 이미지당 처리 시간 3초 이내 목표
 
-## 2. 단계별 실험 후보군 (Candidates)
-
-### Phase 1: BLIP-2 계열 (효율성 중심)
-
-| 모델명 | 특징 | 백본 (LLM) | 예상 VRAM |
-|------|------|-----------|-----------|
-| blip2-flan-t5-xl | 지시문 이행 능력이 강화된 모델 | Flan-T5-XL (3.9B) | ~15.5GB |
-| blip2-opt-2.7b | 리소스 최적화 중심 모델 | OPT-2.7B | ~10GB |
-| blip-all-clothing | 패션 도메인 특화 파인튜닝 모델 | BLIP-1 기반 | ~2GB |
-
----
-
-### Phase 2: VLM 계열 (성능 및 추론 중심)
-
-| 모델명 | 특징 | 백본 (LLM) | 예상 VRAM |
-|------|------|-----------|-----------|
-| Qwen2.5-VL-7B | 한국어 및 복합 이미지 이해 SOTA | Qwen2.5 (7B) | ~14.2GB |
-| LLaVA-NeXT (7B) | 고해상도 이미지 처리 최적화 | Vicuna / Mistral | ~14GB |
-| GPT-4o (API) | 성능 기준점 (Baseline) | Private | N/A |
+**핵심 가설**:
+> 경량 캡셔닝 모델(BLIP-2)로 충분한가, 아니면 추론 능력이 있는 VLM이 필요한가?
 
 ---
 
-## 3. 정량적 평가 지표 (Quantitative Metrics)
+### 2. 평가 지표 정의
 
-| 모델명 | Total Latency (s) | TTFT (ms) | Tokens/sec | Peak VRAM (GB) | TPO Accuracy (%) | Material Acc (%) |
-|------|-------------------|-----------|------------|---------------|------------------|------------------|
-| **BLIP2 계열** | | | | | | |
-| blip2-flan-t5-xl |  |  |  |  |  |  |
-| blip2-opt-2.7b |  |  |  |  |  |  |
-| blip-all-clothing |  |  |  |  |  |  |
-| **VLM** | | | | | | |
-| Qwen2.5-VL-7B |  |  |  |  |  |  |
-| LLaVA-NeXT (7B) |  |  |  |  |  |  |
-| Florence2-large | | | | | | |
-| GPT-4o (API) |  |  |  | 100.0% | 100.0% |
+#### 2.1 성능 지표 (자동 측정)
 
-> **Note**  
-> - TPO / Material Accuracy는 GPT-4o의 응답을 **Ground Truth**로 가정하여 비교 평가한다.
+| 지표 | 설명 | 측정 방법 | 목표 |
+|------|------|----------|------|
+| **Latency (E2E)** | 이미지 입력 → 출력 완료 | `time.time()` 측정 | < 3초 |
+| **TTFT** | Time To First Token | 스트리밍 시 첫 토큰까지 시간 | < 1초 |
+| **Output Tokens** | 평균 출력 토큰 수 | tokenizer로 계산 | - |
+| **Decode Latency** | 토큰당 디코딩 시간 | (E2E - TTFT) / Output Tokens | - |
+| **VRAM Usage** | 추론 시 GPU 메모리 | `nvidia-smi` 또는 `torch.cuda.memory_allocated()` | < 8GB |
+| **CPU Usage** | 전처리/후처리 시 CPU | `psutil` | - |
 
----
+#### 2.2 품질 지표 (Ground Truth 비교)
 
-## 4. 실험 환경 및 도구 (Experimental Setup)
+| 지표 | 설명 | 측정 방법 | 목표 |
+|------|------|----------|------|
+| **카테고리 정확도** | 대분류 일치율 | GT 라벨과 비교 | > 90% |
+| **색상 정확도** | 주요 색상 일치율 | GT 라벨과 비교 | > 85% |
+| **소재 추출률** | 소재 언급 비율 | 캡션 내 소재 키워드 존재 여부 | > 50% |
+| **TPO 추론 성공률** | 상황 추론 성공 비율 | 수동 평가 (적합/부적합) | > 70% |
 
-### 4.1 데이터셋 구성
-
-- **Base Set**  
-  - `ashraq/fashion-product-images-small`  
-  - 랜덤 50장  
-  - 목적: 기초 속성(카테고리, 색상) 검증
-
-- **Hard Set**  
-  - 직접 촬영한 실생활 패션 이미지 10장  
-  - 목적: 재질 및 TPO 추론 변별력 검증
+> **Note**: TPO는 데이터셋에 GT가 없으므로 수동 평가 필요. V1/V2/V3 진행하며 평가 데이터 축적 예정.
 
 ---
 
-### 4.2 측정 도구 (Measurement Tools)
+### 3. 실험 설계
 
-정확한 지표 산출을 위해 아래 기능을 포함한 **전용 테스트 스크립트**를 사용한다.
+#### 3.1 데이터셋
 
-- **시간 측정**
-  - `time.perf_counter()`  
-  - TTFT(Time To First Token) 및 전체 생성 시간 측정
+| 항목 | 내용 |
+|------|------|
+| **데이터셋** | `Street2Shop or DeepFashion2` (HuggingFace) |
+| **샘플 크기** | 50장 (카테고리별 10장) |
+| **카테고리 구성** | 상의(10), 하의(10), 아우터(10), 원피스(10), 신발(10) |
+| **선정 기준** | 각 카테고리 내 색상/스타일 다양성 확보 |
 
-- **자원 측정**
-  - `torch.cuda.max_memory_allocated()`  
-  - Peak VRAM 사용량 추적
+**데이터셋 한계점**:
+- TPO 라벨 없음 → 수동 평가 필요
+- V2에서 실제 사용자 업로드 이미지로 추가 검증 예정
 
-- **품질 평가**
-  - 추출된 JSON 결과물의 파싱 성공률
-  - 키워드 기반 정합도(Accuracy) 검사
+#### 3.2 실험 환경
+
+| 항목 | 내용 |
+|------|------|
+| **GPU** | Google Colab T4 (16GB) / RunPod RTX 4090 (24GB) |
+| **Python** | 3.10+ |
+| **Framework** | transformers, torch |
+| **측정 도구** | time, torch.cuda, psutil |
+
+#### 3.3 실험 프로세스
+
+```
+Phase 1: BLIP-2 계열 (캡셔닝 모델)
+├── blip2-opt-2.7b
+├── blip2-flan-t5-xl  
+└── hannalaguilar/blip-all-clothing
+
+→ 결과 분석: TPO/소재 추론 가능 여부 판단
+→ 불충분 시 Phase 2 진행
+
+Phase 2: VLM 계열 (추론 가능 모델)
+├── Qwen2.5-VL-7B
+├── LLaVA-NeXT
+└── GPT-4o (API)
+
+→ 결과 분석: 품질 vs 비용 트레이드오프
+→ 최종 모델 선정
+```
+
+---
+
+### 4. Phase 1: BLIP-2 계열 실험
+
+#### 4.1 후보 모델
+
+| 모델 | 파라미터 | 특징 | 예상 VRAM |
+|------|----------|------|----------|
+| `blip2-opt-2.7b` | 2.7B | 경량, 빠름 | ~6GB |
+| `blip2-flan-t5-xl` | 3B | instruction following | ~8GB |
+| `hannalaguilar/blip-all-clothing` | - | 패션 도메인 파인튜닝 | ~6GB |
+
+#### 4.2 테스트 프롬프트
+
+| 프롬프트 ID | 프롬프트 | 목적 |
+|-------------|----------|------|
+| P1 | `"Describe this clothing item."` | 기본 캡션 |
+| P2 | `"Describe this clothing item including color, material, and style."` | 상세 캡션 |
+| P3 | `"What occasion is this clothing suitable for?"` | TPO 직접 질의 |
+| P4 | `"List the attributes: category, color, material, occasion."` | 구조화 출력 시도 |
+
+#### 4.3 실험 결과
+
+##### 4.3.1 blip2-opt-2.7b
+
+| 지표 | 값 | 비고 |
+|------|-----|------|
+| Latency (E2E) | TODO | |
+| TTFT | TODO | |
+| Output Tokens | TODO | |
+| Decode Latency | TODO | ms/token |
+| VRAM Usage | TODO | |
+| 카테고리 정확도 | TODO | /50 |
+| 색상 정확도 | TODO | /50 |
+| 소재 추출률 | TODO | /50 |
+| TPO 추론 성공률 | TODO | /50 (수동) |
+
+**샘플 입출력**:
+
+| 이미지 | 프롬프트 | 출력 | 평가 |
+|--------|----------|------|------|
+| TODO: 흰 셔츠 이미지 | P1 | TODO | TODO |
+| TODO: 청바지 이미지 | P2 | TODO | TODO |
+| TODO: 정장 재킷 이미지 | P3 | TODO | TODO |
+
+**관찰 사항**:
+- TODO: 실험 후 작성
+
+---
+
+##### 4.3.2 blip2-flan-t5-xl
+
+| 지표 | 값 | 비고 |
+|------|-----|------|
+| Latency (E2E) | TODO | |
+| TTFT | TODO | |
+| Output Tokens | TODO | |
+| Decode Latency | TODO | ms/token |
+| VRAM Usage | TODO | |
+| 카테고리 정확도 | TODO | /50 |
+| 색상 정확도 | TODO | /50 |
+| 소재 추출률 | TODO | /50 |
+| TPO 추론 성공률 | TODO | /50 (수동) |
+
+**샘플 입출력**:
+
+| 이미지 | 프롬프트 | 출력 | 평가 |
+|--------|----------|------|------|
+| TODO: 흰 셔츠 이미지 | P1 | TODO | TODO |
+| TODO: 청바지 이미지 | P2 | TODO | TODO |
+| TODO: 정장 재킷 이미지 | P3 | TODO | TODO |
+
+**관찰 사항**:
+- TODO: 실험 후 작성
+
+---
+
+##### 4.3.3 hannalaguilar/blip-all-clothing
+
+| 지표 | 값 | 비고 |
+|------|-----|------|
+| Latency (E2E) | TODO | |
+| TTFT | TODO | |
+| Output Tokens | TODO | |
+| Decode Latency | TODO | ms/token |
+| VRAM Usage | TODO | |
+| 카테고리 정확도 | TODO | /50 |
+| 색상 정확도 | TODO | /50 |
+| 소재 추출률 | TODO | /50 |
+| TPO 추론 성공률 | TODO | /50 (수동) |
+
+**샘플 입출력**:
+
+| 이미지 | 프롬프트 | 출력 | 평가 |
+|--------|----------|------|------|
+| TODO: 흰 셔츠 이미지 | P1 | TODO | TODO |
+| TODO: 청바지 이미지 | P2 | TODO | TODO |
+| TODO: 정장 재킷 이미지 | P3 | TODO | TODO |
+
+**관찰 사항**:
+- TODO: 실험 후 작성
+
+---
+
+#### 4.4 Phase 1 종합 비교
+
+| 모델 | Latency | VRAM | 카테고리 | 색상 | 소재 | TPO | 종합 |
+|------|---------|------|----------|------|------|-----|------|
+| blip2-opt-2.7b | TODO | TODO | TODO | TODO | TODO | TODO | TODO |
+| blip2-flan-t5-xl | TODO | TODO | TODO | TODO | TODO | TODO | TODO |
+| blip-all-clothing | TODO | TODO | TODO | TODO | TODO | TODO | TODO |
+
+#### 4.5 Phase 1 결론
+
+**TODO**: 실험 완료 후 작성
+
+예상 결론 템플릿:
+```
+[ ] BLIP-2 계열로 충분 → Phase 2 스킵, 최종 모델 선정
+[X] TPO/소재 추론 한계 확인 → Phase 2 VLM 테스트 진행
+```
+
+**Phase 2 진행 판단 기준**:
+- 소재 추출률 < 30% 또는
+- TPO 추론 성공률 < 30% 
+→ VLM 계열 테스트 필요
+
+---
+
+### 5. Phase 2: VLM 계열 실험
+
+> **진입 조건**: Phase 1에서 BLIP-2 계열의 TPO/소재 추론 한계 확인 시
+
+#### 5.1 후보 모델
+
+| 모델 | 파라미터 | 특징 | 예상 VRAM | 비용 |
+|------|----------|------|----------|------|
+| `Qwen2.5-VL-7B` | 7B | 한국어 지원, 추론 강점 | ~10GB | 셀프호스팅 |
+| `LLaVA-NeXT` | 7B+ | 오픈소스 SOTA급 | ~14GB | 셀프호스팅 |
+| `GPT-4o` | - | 최고 품질 | 0 (API) | ~$0.01/이미지 |
+
+#### 5.2 테스트 프롬프트
+
+| 프롬프트 ID | 프롬프트 | 목적 |
+|-------------|----------|------|
+| V1 | `"이 옷의 카테고리, 색상, 소재, 적합한 상황(TPO)을 분석해주세요."` | 통합 분석 (한국어) |
+| V2 | `"Analyze this clothing: category, color, material, suitable occasions."` | 통합 분석 (영어) |
+| V3 | (JSON 스키마 제공) | 구조화 출력 |
+
+#### 5.3 실험 결과
+
+##### 5.3.1 Qwen2.5-VL-7B
+
+| 지표 | 값 | 비고 |
+|------|-----|------|
+| Latency (E2E) | TODO | |
+| TTFT | TODO | |
+| Output Tokens | TODO | |
+| Decode Latency | TODO | ms/token |
+| VRAM Usage | TODO | |
+| 카테고리 정확도 | TODO | /50 |
+| 색상 정확도 | TODO | /50 |
+| 소재 추출률 | TODO | /50 |
+| TPO 추론 성공률 | TODO | /50 (수동) |
+
+**샘플 입출력**:
+
+| 이미지 | 프롬프트 | 출력 | 평가 |
+|--------|----------|------|------|
+| TODO | V1 | TODO | TODO |
+| TODO | V2 | TODO | TODO |
+
+**관찰 사항**:
+- TODO: 실험 후 작성
+
+---
+
+##### 5.3.2 LLaVA-NeXT
+
+| 지표 | 값 | 비고 |
+|------|-----|------|
+| Latency (E2E) | TODO | |
+| TTFT | TODO | |
+| Output Tokens | TODO | |
+| Decode Latency | TODO | ms/token |
+| VRAM Usage | TODO | |
+| 카테고리 정확도 | TODO | /50 |
+| 색상 정확도 | TODO | /50 |
+| 소재 추출률 | TODO | /50 |
+| TPO 추론 성공률 | TODO | /50 (수동) |
+
+**샘플 입출력**:
+
+| 이미지 | 프롬프트 | 출력 | 평가 |
+|--------|----------|------|------|
+| TODO | V1 | TODO | TODO |
+| TODO | V2 | TODO | TODO |
+
+**관찰 사항**:
+- TODO: 실험 후 작성
+
+---
+
+##### 5.3.3 GPT-4o (API)
+
+| 지표 | 값 | 비고 |
+|------|-----|------|
+| Latency (E2E) | TODO | 네트워크 포함 |
+| TTFT | TODO | |
+| Output Tokens | TODO | |
+| Decode Latency | TODO | ms/token |
+| VRAM Usage | 0 | API |
+| API Cost | TODO | $/이미지 |
+| 카테고리 정확도 | TODO | /50 |
+| 색상 정확도 | TODO | /50 |
+| 소재 추출률 | TODO | /50 |
+| TPO 추론 성공률 | TODO | /50 (수동) |
+
+**샘플 입출력**:
+
+| 이미지 | 프롬프트 | 출력 | 평가 |
+|--------|----------|------|------|
+| TODO | V1 | TODO | TODO |
+| TODO | V2 | TODO | TODO |
+
+**관찰 사항**:
+- TODO: 실험 후 작성
+
+---
+
+#### 5.4 Phase 2 종합 비교
+
+| 모델 | Latency | VRAM | 카테고리 | 색상 | 소재 | TPO | 비용 | 종합 |
+|------|---------|------|----------|------|------|-----|------|------|
+| Qwen2.5-VL-7B | TODO | TODO | TODO | TODO | TODO | TODO | 셀프호스팅 | TODO |
+| LLaVA-NeXT | TODO | TODO | TODO | TODO | TODO | TODO | 셀프호스팅 | TODO |
+| GPT-4o | TODO | 0 | TODO | TODO | TODO | TODO | TODO $/img | TODO |
+
+---
+
+### 6. 결정 및 정당화
+
+**Status**: TODO (실험 완료 후 작성)
+
+#### 6.1 최종 선택
+
+| 항목 | 결정 | 근거 |
+|------|------|------|
+| **모델** | TODO | TODO |
+
+
+#### 6.2 탈락 모델 및 사유
+
+| 모델 | 탈락 사유 |
+|------|----------|
+| TODO | TODO |
+
+#### 6.3 핵심 인사이트
+
+> TODO: 실험을 통해 얻은 핵심 교훈 정리
+
+
+
+---
+
+### 8. 실험 코드 (참고)
+
+```python
+# TODO: 실험에 사용한 코드 스니펫 추가 예정
+# - 모델 로딩
+# - 추론 함수
+# - 측정 함수
+```
+
+---
+
 
 원래 계획: 속성 분류(별도 모델) + 캡션 생성(BLIP-2)을 분리 처리
 변경된 계획: BLIP-2 캡셔닝 한 번으로 캡션 생성 + 속성 추출 통합 (캡션에서 LLM으로 속성 파싱)
