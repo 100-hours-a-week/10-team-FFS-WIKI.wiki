@@ -288,9 +288,9 @@ flowchart TD
 
 ```mermaid
 flowchart TD
-    START([자연어 입력 "면접용 깔끔한 코디"]) --> PARSE
+    START([자연어 입력 면접용 깔끔한 코디]) --> PARSE
     
-    subgraph Recommend["코디 추천"]
+    subgraph Recommend[코디 추천]
         PARSE["Step 1: 쿼리 분석 LLM (GPT-4o-mini)"]
         FILTER["Step 2: Pre-filtering RDB에서 후보 조회"]
         SEARCH["Step 3: 벡터 검색 VectorDB 유사도"]
