@@ -187,8 +187,8 @@ AI 옷장 시스템은 **4개의 독립적인 LangGraph**로 구성됩니다:
 ```mermaid
 flowchart LR
     subgraph P1["파이프라인 1: 옷 등록"]
-        V["ValidationGraph<br/>(동기)"]
-        A["AnalysisGraph<br/>(비동기)"]
+        V["ValidationGraph(동기)"]
+        A["AnalysisGraph(비동기)"]
         V --> A
     end
     
@@ -197,7 +197,7 @@ flowchart LR
     end
     
     subgraph P3["파이프라인 3: 크롤링"]
-        C["CrawlerGraph<br/>(배치)"]
+        C["CrawlerGraph(배치)"]
     end
     
     subgraph P4["파이프라인 4: 쇼핑"]
@@ -223,14 +223,14 @@ flowchart LR
 
 ```mermaid
 flowchart TD
-    START([이미지 업로드<br/>최대 10장]) --> META
+    START([이미지 업로드 최대 10장]) --> META
     
     subgraph Validation["어뷰징 체크 (동기, ~1-2초)"]
-        META["Step 1: 메타데이터 체크<br/>포맷/용량/해상도"]
-        DUP["Step 2: 중복 체크<br/>L1: pHash + L2: CLIP"]
-        YOLO["Step 3: 도메인 체크<br/>YOLO (패션 아이템?)"]
-        NSFW["Step 4: NSFW 체크<br/>Falcons.ai"]
-        QUALITY["Step 5: 품질 체크<br/>해상도/블러"]
+        META["Step 1: 메타데이터 체크 포맷/용량/해상도"]
+        DUP["Step 2: 중복 체크 L1: pHash + L2: CLIP"]
+        YOLO["Step 3: 도메인 체크 YOLO (패션 아이템?)"]
+        NSFW["Step 4: NSFW 체크 Falcons.ai"]
+        QUALITY["Step 5: 품질 체크 해상도/블러"]
     end
     
     META --> DUP --> YOLO --> NSFW --> QUALITY
@@ -239,7 +239,7 @@ flowchart TD
     RESULT -->|PASS| PASS["✅ 분석 대기열 등록"]
     RESULT -->|FAIL| FAIL["❌ 에러 코드 반환"]
     
-    PASS --> RESPONSE["200 OK<br/>validation_results 반환"]
+    PASS --> RESPONSE["200 OK validation_results 반환"]
     FAIL --> RESPONSE
 ```
 
@@ -257,24 +257,24 @@ flowchart TD
     START([PASS된 이미지]) --> CLASSIFY
     
     subgraph Analysis["이미지 분석 (비동기)"]
-        CLASSIFY["Step 1: 유형 분류<br/>CLIP zero-shot"]
+        CLASSIFY["Step 1: 유형 분류 CLIP zero-shot"]
         
         CLASSIFY --> BRANCH{"이미지 유형?"}
         
         BRANCH -->|flat_front| SEG
-        BRANCH -->|worn| WORN_SEG["세그멘테이션으로<br/>개별 아이템 추출"]
-        BRANCH -->|multi_flat| SEPARATE["Step 3: 아이템 분리<br/>YOLOv8"]
-        BRANCH -->|flat_side/hanger| FRONT["Step 4: 정면화<br/>SD+ControlNet"]
+        BRANCH -->|worn| WORN_SEG["세그멘테이션으로 개별 아이템 추출"]
+        BRANCH -->|multi_flat| SEPARATE["Step 3: 아이템 분리 YOLOv8"]
+        BRANCH -->|flat_side/hanger| FRONT["Step 4: 정면화 SD+ControlNet"]
         
 
         WORN_SEG --> FRONT
         SEPARATE --> SEG
         FRONT --> SEG
         
-        SEG["Step 5: 세그멘테이션<br/>YOLOv8-seg"]
-        REMBG["Step 6: 배경 제거<br/>GrabCut"]
-        ATTR["Step 7: 속성 분류<br/>Fashion-CLIP"]
-        CAPTION["Step 8: 캡션/임베딩<br/>BLIP-2"]
+        SEG["Step 5: 세그멘테이션 YOLOv8-seg"]
+        REMBG["Step 6: 배경 제거 GrabCut"]
+        ATTR["Step 7: 속성 분류 Fashion-CLIP"]
+        CAPTION["Step 8: 캡션/임베딩 BLIP-2"]
     end
     
     SEG --> REMBG --> ATTR --> CAPTION
@@ -288,14 +288,14 @@ flowchart TD
 
 ```mermaid
 flowchart TD
-    START([자연어 입력<br/>"면접용 깔끔한 코디"]) --> PARSE
+    START([자연어 입력 "면접용 깔끔한 코디"]) --> PARSE
     
     subgraph Recommend["코디 추천"]
-        PARSE["Step 1: 쿼리 분석<br/>LLM (GPT-4o-mini)"]
-        FILTER["Step 2: Pre-filtering<br/>RDB에서 후보 조회"]
-        SEARCH["Step 3: 벡터 검색<br/>VectorDB 유사도"]
-        COMBINE["Step 4: 코디 조합<br/>LLM 기반 매칭"]
-        VTON["Step 5: 가상 착용<br/>VTON API"]
+        PARSE["Step 1: 쿼리 분석 LLM (GPT-4o-mini)"]
+        FILTER["Step 2: Pre-filtering RDB에서 후보 조회"]
+        SEARCH["Step 3: 벡터 검색 VectorDB 유사도"]
+        COMBINE["Step 4: 코디 조합 LLM 기반 매칭"]
+        VTON["Step 5: 가상 착용 VTON API"]
     end
     
     PARSE --> FILTER --> SEARCH --> COMBINE --> VTON
