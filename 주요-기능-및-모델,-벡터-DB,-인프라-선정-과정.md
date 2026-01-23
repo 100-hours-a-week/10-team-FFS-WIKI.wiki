@@ -926,7 +926,7 @@ CLIP 단독으로 완결 판단 어려움 → LLM 보조 필요
 
 | Date | Status | 비고 |
 |------|--------|------|
-| 2026-01-21 | In Progress | WD14 Tagger 및 Marqo-FashionSigLIP 도입 검토 |
+| 2026-01-21 | In Progress | Marqo-FashionSigLIP 도입 검토 |
 
 ### 1. 배경 및 문제 정의
 **문제**: 사용자가 부적절한 이미지(성인물)나 중복된 이미지를 업로드할 경우 시스템 자원 낭비 및 서비스 품질 저하 발생.
@@ -973,8 +973,16 @@ CLIP 단독으로 완결 판단 어려움 → LLM 보조 필요
 ### 4. 의사결정 근거
 - **중복 체크**: 
     - **dHash** 및 **pHash** 방식을 고려했으나 1/21 임베딩 모델과 비교했을 때 잘 체크를 못한다.
-    - 수정 사항 : Hash 방식 대신 Marqo-FC (B/16) 모델이 정밀도와 재현율을 같이 고려한 F1-Score 고려했을 때 가장 낫다고 판단
-- 어뷰징 Fashin-CLIP 테스트 결과
+    - 수정 사항 : Hash 방식 대신 Marqo-FashionSigLIP 모델이 정밀도와 재현율을 같이 고려한 F1-Score 고려했을 때 가장 낫다고 판단
+- 어뷰징 : 
+    - 도메인 체크 : 탐지, 분류, VLM으로 실제 정밀도, 재현율, f1-score 및 VRAM, Latency 확인
+    - NSFW 체크 : 
+
+
+**중복 체크 테스트**
+데이터 : Shopee Product Matching 데이터 셋에서 상품명을 13개 패션 카테고리로 필터링해서 만들었음
+       - **Positive (중복 케이스)**: 동일한 `label_group`에서 추출된 1,000쌍.
+       - **Negative (비중복 케이스)**: 서로 다른 `label_group`에서 무작위로 추출된 1,000쌍.
 
 모델명 | 파라미터 수 (Params) | 추론 속도 (Inference) | 메모리 점유 (VRAM)
 -- | -- | -- | --
@@ -992,12 +1000,48 @@ Marqo-FashionSigLIP | 203.2M | 7.99ms | 774.98 MB
 
 모델명 | 최적 Threshold | 최고 F1-Score | Precision | Recall | 비고
 -- | -- | -- | -- | -- | --
-Marqo-FC (B/16) | $0.44$ | $0.9752$ | $0.9684$ | $0.9822$ | 종합 1위 (최종 채택)
-Marqo-SigLIP | $0.57$ | $0.9701$ | $0.9681$ | $0.9722$ | 종합 2위 (매우 우수)
-FC 2.0 (L/14) | $0.47$ | $0.9550$ | $0.9559$ | $0.9540$ | 고정밀 Large 모델
-FC 2.0 (B/32) | $0.47$ | $0.9550$ | $0.9559$ | $0.9540$ | 경량 Base 모델
+Marqo-FC (B/16) | $0.53$ | $0.9557$ | $0.9684$ | $0.9822$ | 종합 2위 
+Marqo-SigLIP | $0.53$ | $0.9732$ | $0.9681$ | $0.9722$ | 종합 1위 
+FC 2.0 (L/14) | $0.54$ | $0.9498$ | $0.9559$ | $0.9540$ | 고정밀 Large 모델
+FC 2.0 (B/32) | $0.54$ | $0.9498$ | $0.9559$ | $0.9540$ | 경량 Base 모델
+
+>> Marqo-FashionSigLIP 모델이 성능적으로 가장 뛰어났음
+
+**도메인 탐지 테스트**
+데이터 : kaggle에서 Fashion 아이템이 있는 이미지 데이터셋 1000장과 비행기, 자동차, 동물 등 Natural 이미지 데이터셋 1000장씩 데이터를 나눠서 (나눈 이유는 라벨링을 따로 할 필요없어서) 사용 
+Fashion Product Images Small : (https://www.kaggle.com/datasets/paramaggarwal/fashion-product-images-small)
+Natural Images : (https://www.kaggle.com/datasets/prasunroy/natural-images)
+
+1. 텍스트 기반 범용 모델
+Grounding DINO는 코랩에서 테스트 계획이었는데 충돌이 너무나서 CLIP으로만 진행했다.
+
+결과 
+
+모델명 (Model Name) | 정확도 (Accuracy) | 정밀도 (Precision) | 재현율 (Recall) | F1-Score | Peak VRAM | 모델 크기 (Size)
+-- | -- | -- | -- | -- | -- | --
+OpenAI CLIP (ViT-B/32) | 90.7% | 84.3% | 100.0% | 0.915 | 596.9 MB | 577.1 MB
+OpenAI CLIP (ViT-L/14-336) | 93.6% | 89.8% | 98.4% | 0.939 | 2220.1 MB | 1633.1 MB
+LAION CLIP (ViT-B/32) | 99.1% | 99.8% | 98.3% | 0.990 | 588.8 MB | 577.1 MB
 
 
+>> laion/CLIP-ViT-B-32-laion2b-s34b-b79k 모델이 정확도 측면에서도 가장 성능이 좋았고 VRAM 측면에서도 효율적인것을 알 수 있었다.
+
+
+2. 패션 특화 탐지 (기본적으로 처리 속도가 너무 느려 채택은 안할 계획이고 결과만 한번에 작성함)
+
+모델명 | 리콜(Recall) | 정밀도(Precision) | F1-Score | 오탐지율(FPR) | 속도(ms) | VRAM(MB)
+-- | -- | -- | -- | -- | -- | --
+YOLOv8x-Fashion | 62.0% | 45.3% | 0.524 | 74.8% | 13.8 | 1744.0
+MaskRCNN-R50-V2 | 68.8% | 43.7% | 0.535 | 88.6% | 28.4 | 1744.0
+MaskRCNN-R101-Custom | 69.8% | 45.9% | 0.554 | 82.4% | 30.3 | 1744.0
+FashionFormer-SwinT | 100.0% | 50.0% | 0.667 | 100.0% | 87.3 | 1744.0
+FashionFormer-SwinS | 100.0% | 50.0% | 0.667 | 100.0% | 111.4 | 1744.0
+
+
+
+
+
+**NSFW 체크**
 
 - **Safety 비교**:
     - **SD Safety Checker (1.2GB)**: 너무 무겁습니다 (WD14의 4배). V1 인프라에 부담.
