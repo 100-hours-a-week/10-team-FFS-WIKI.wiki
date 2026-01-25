@@ -284,46 +284,10 @@ flowchart TD
 
 ---
 
-### 6.4 Graph 3: OutfitRecommendGraph (코디 추천)
-
-```mermaid
-flowchart TD
-    START([자연어 입력 면접용 깔끔한 코디]) --> PARSE
-    
-    subgraph Recommend[코디 추천]
-        PARSE["Step 1: 쿼리 분석 LLM (GPT-4o-mini)"]
-        FILTER["Step 2: Pre-filtering RDB에서 후보 조회"]
-        SEARCH["Step 3: 벡터 검색 VectorDB 유사도"]
-        COMBINE["Step 4: 코디 조합 LLM 기반 매칭"]
-        VTON["Step 5: 가상 착용 VTON API"]
-    end
-    
-    PARSE --> FILTER --> SEARCH --> COMBINE --> VTON
-    VTON --> END(["3-5개 코디 추천"])
-```
 
 ---
 
-### 6.5 Graph 4: ShoppingSearchGraph (쇼핑 검색)
-
-```mermaid
-flowchart TD
-    START([쇼핑 검색 쿼리]) --> PARSE
-    
-    subgraph Shopping["쇼핑 추천"]
-        PARSE["Step 1: 쿼리 분석 LLM"]
-        SEARCH["Step 2: 상품 검색 커머스 VectorDB"]
-        COMBINE["Step 3: 코디 조합 내 옷 + 상품 매칭"]
-        VTON["Step 4: 가상 착용 VTON API"]
-    end
-    
-    PARSE --> SEARCH --> COMBINE --> VTON
-    VTON --> END(["코디 + 구매 링크"])
-```
-
----
-
-### 6.6 ⚠️ Edge Case: 착용샷(worn)의 다중 아이템 처리
+### 6.4 ⚠️ Edge Case: 착용샷(worn)의 다중 아이템 처리
 
 착용샷(worn)은 하나의 이미지 안에 **여러 개의 아이템(상의, 하의, 아우터 등)**이 포함되어 있습니다. 이를 개별 상품으로 등록하기 위해 다음 전략을 사용합니다.
 
@@ -421,9 +385,9 @@ flowchart TD
 
 > 💡 **설계 원칙**: 탐지 실패는 치명적(에러 리턴), 정제/분류 실패는 품질 저하(경고 후 진행)
 
-## 2. 코디 추천 파이프라인
+## 9. 코디 추천 파이프라인
 
-### 2.1 V3 최종 구조 (LangGraph 기반)
+### 9.1 V3 최종 구조 (LangGraph 기반)
 
 ### 전체 아키텍처
 
@@ -629,7 +593,7 @@ class AgentState(TypedDict):
 
 ---
 
-### 2.2 V1 → V2 → V3 진화 과정
+### 9.2 V1 → V2 → V3 진화 과정
 
 ### V1: 기본 파이프라인 (LangChain / Python)
 
@@ -679,9 +643,9 @@ class OutfitState(TypedDict):
 
 ---
 
-## 3. 쇼핑 검색 파이프라인
+## 10. 쇼핑 검색 파이프라인
 
-### 3.1 V3 최종 구조
+### 10.1 V3 최종 구조
 
 ```mermaid
 flowchart TD
@@ -731,7 +695,7 @@ flowchart TD
 
 ---
 
-### 3.2 V2 → V3 진화 과정
+### 10.2 V2 → V3 진화 과정
 
 ### V2: 쇼핑 검색 도입
 
@@ -769,16 +733,16 @@ flowchart TD
 
 ---
 
-## 4. 임베딩 파이프라인
+## 11. 임베딩 파이프라인
 
-### 4.1 코디 추천 vs 쇼핑 검색 임베딩 차이
+### 11.1 코디 추천 vs 쇼핑 검색 임베딩 차이
 
 | 파이프라인 | 버전 | 임베딩 방식 | 이유 |
 | --- | --- | --- | --- |
 | **코디 추천** | V1~V3 | 텍스트 임베딩만 | TPO 의미 검색이 핵심 |
 | **쇼핑 검색** | V2~ | 하이브리드 (텍스트 + 이미지) | "비슷한 옷" + "스타일 컨셉" 둘 다 지원 |
 
-### 4.2 텍스트 임베딩 (코디 추천용)
+### 11.2 텍스트 임베딩 (코디 추천용)
 
 ```mermaid
 flowchart LR
@@ -802,7 +766,7 @@ flowchart LR
 | 한국어 지원 | ⭐⭐ | ⭐⭐⭐⭐⭐ |
 | "면접용" 검색 | 약함 | **강함** |
 
-### 4.3 하이브리드 임베딩 (쇼핑 검색용)
+### 11.3 하이브리드 임베딩 (쇼핑 검색용)
 
 ```mermaid
 flowchart LR
@@ -828,9 +792,9 @@ flowchart LR
 
 ---
 
-## 5. 조합 평가 기준
+## 12. 조합 평가 기준
 
-### 5.1 V1 평가 (규칙 기반)
+### 12.1 V1 평가 (규칙 기반)
 
 ```python
 def evaluate_outfit_v1(outfit: OutfitCombination, intent: ParsedIntent) -> float:
@@ -860,7 +824,7 @@ def evaluate_outfit_v1(outfit: OutfitCombination, intent: ParsedIntent) -> float
 | TPO 일관성 | 캐주얼/포멀 혼합 지양 | 스타일 태그 일치율 |
 | 계절 적합성 | 계절 부적합 소재 감점 | 소재-계절 매핑 |
 
-### 5.2 V3 평가 (점수 기반 + Critic)
+### 12.2 V3 평가 (점수 기반 + Critic)
 
 ```mermaid
 flowchart LR
@@ -880,7 +844,7 @@ flowchart LR
 
 ```
 
-### 5.3 평가 기준의 한계
+### 12.3 평가 기준의 한계
 
 | 한계 | 설명 | 대응 방안 |
 | --- | --- | --- |
@@ -890,9 +854,9 @@ flowchart LR
 
 ---
 
-## 6. 각 단계 상세 설계
+## 13. 각 단계 상세 설계
 
-### 6.1 의도 파싱 (Stage 1)
+### 13.1 의도 파싱 (Stage 1)
 
 ### Function Calling 스키마
 
@@ -926,7 +890,7 @@ flowchart LR
 | V2 | 로깅하면서 문제 케이스 수집 |
 | V3 | 문제 케이스 기반 예시 보강 |
 
-### 6.2 후보 검색 (Stage 2)
+### 13.2 후보 검색 (Stage 2)
 
 ### 코디 추천 vs 쇼핑 검색 차이
 
@@ -938,7 +902,7 @@ flowchart LR
 | 브랜드 필터 | ✗ | ✓ |
 | 임베딩 | 텍스트만 | 하이브리드 |
 
-### 6.3 조합 생성 (Stage 3)
+### 13.3 조합 생성 (Stage 3)
 
 ### 조합 방식 선택 근거
 
@@ -948,7 +912,7 @@ flowchart LR
 | **LLM이 직접 선택** | 후보만 주고 LLM이 조합 | **V1 채택** |
 | 점수 기반 → LLM 평가 | 벡터 점수로 조합 → LLM 평가 | V3 검토 |
 
-### 6.4 이미지 합성 (Stage 4)
+### 13.4 이미지 합성 (Stage 4)
 
 ### 에러 처리
 
@@ -957,7 +921,7 @@ flowchart LR
 | 합성 타임아웃 | 해당 outfit의 image_url = null |
 | 합성 서비스 다운 | 전체 image_url null, 텍스트만 응답 |
 
-### 6.5 응답 생성 (Stage 5)
+### 13.5 응답 생성 (Stage 5)
 
 ### 코디 추천 응답
 
@@ -1004,9 +968,9 @@ flowchart LR
 
 ---
 
-## 7. 프레임워크 전략
+## 14. 프레임워크 전략
 
-### 7.1 버전별 선택
+### 14.1 버전별 선택
 
 | 버전 | 프레임워크 | 선택 이유 |
 | --- | --- | --- |
@@ -1016,9 +980,9 @@ flowchart LR
 
 ---
 
-## 8. 멀티스텝 구조의 이점
+## 15. 멀티스텝 구조의 이점
 
-### 8.1 서비스 요구사항과의 관련성
+### 15.1 서비스 요구사항과의 관련성
 
 | 요구사항 | 멀티스텝으로 해결하는 방법 |
 | --- | --- |
@@ -1027,7 +991,7 @@ flowchart LR
 | 코디 조합 품질 | 3단계에서 LLM이 조화 고려하여 선택 |
 | 시각적 프리뷰 | 4단계에서 이미지 합성 |
 
-### 8.2 단일 LLM 호출 대비 장점
+### 15.2 단일 LLM 호출 대비 장점
 
 | 기준 | 단일 호출 | 멀티스텝 |
 | --- | --- | --- |
@@ -1036,7 +1000,7 @@ flowchart LR
 | 확장성 | 수정 시 전체 프롬프트 변경 | 단계별 독립 수정 |
 | 정확도 | 한번에 너무 많은 판단 | 역할 분리로 각 단계 집중 |
 
-### 8.3 단계별 교체 용이성
+### 15.3 단계별 교체 용이성
 
 ```python
 # 공통 인터페이스
