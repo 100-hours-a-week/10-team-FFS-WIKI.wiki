@@ -101,9 +101,9 @@ AI 모델 동작:
 |------|:------:|----------|------|:---------:|
 | 이미지 검증 | POST | `/v1/closet/validate` | 이미지 어뷰징 체크 | 동기 |
 | 이미지 분석 | POST | `/v1/closet/analyze` | 배경 제거 + AI 분석 시작 | 비동기 |
-| 분석 상태 조회 | GET | `/v1/closet/tasks/{taskId}` | 진행률 및 결과 조회 | Polling |
+| 분석 상태 조회 | GET | `/v1/closet/batches/{batchId}` | 진행률 및 결과 조회 | Polling |
 | 임베딩 저장 | POST | `/v1/closet/embedding` | 벡터 생성 및 Qdrant 저장 | 동기 |
-| 아이템 삭제 | DELETE | `/v1/closet/{itemId}` | Qdrant 벡터 삭제 | 동기 |
+| 아이템 삭제 | DELETE | `/v1/closet/{clothesId}` | Qdrant 벡터 삭제 | 동기 |
 | 코디 추천 | POST | `/v1/closet/outfit` | 내 옷장 기반 코디 추천 | 동기 |
 | 쇼핑 검색 | POST | `/v1/shop/outfit` | 상품 기반 코디 추천 | 동기 |
 
@@ -124,13 +124,15 @@ AI 모델 동작:
 #### Request
 ```json
 {
-  "userId": "user12345",
-  "images": [
-    "https://s3.example.com/temp/image1.jpg",
-    "https://s3.example.com/temp/image2.jpg"
-  ]
-}
-```
+    "userId":123,
+    "images":[
+        "https://s3.example.com/image1.jpg",
+        "https://s3.example.com/image2.jpg",
+        "https://s3.example.com/image3.jpg",
+        "https://s3.example.com/image4.jpg",
+        "https://s3.example.com/image5.jpg"
+    ]
+}```
 
 | 필드 | 타입 | 필수 | 설명 | 제약조건 |
 |------|------|:----:|------|----------|
@@ -142,30 +144,36 @@ AI 모델 동작:
 
 ```json
 {
-  "success": true,
-  "validationId": "val_01ARZ3NDEKTSV4RRFFQ69G5FAV",
-  "processingTimeMs": 1200,
-  "validationSummary": {
-    "total": 10,
-    "passed": 7,
-    "failed": 3
-  },
-  "validationResults": [
-    {
-      "originUrl": "https://s3.example.com/temp/image1.jpg",
-      "status": "PASSED"
+    "success":true,
+    "validationSummary":{
+        "total":5,
+        "passed":3,
+        "failed":2
     },
-    {
-      "originUrl": "https://s3.example.com/temp/image2.jpg",
-      "status": "FAILED",
-      "errorCode": "DUPLICATE"
-    },
-    {
-      "originUrl": "https://s3.example.com/temp/image2.jpg",
-      "status": "FAILED",
-      "errorCode": "NSFW"
-    }
-  ]
+    "validationResults":[
+        {
+            "originUrl":"https://s3.example.com/image1.jpg",
+            "passed":true
+        },
+        {
+            "originUrl":"https://s3.example.com/image2.jpg",
+            "passed":true
+        },
+        {
+            "originUrl":"https://s3.example.com/image3.jpg",
+            "passed":true
+        },
+        {
+            "originUrl":"https://s3.example.com/image4.jpg",
+            "passed":false,
+            "error":"DUPLICATE"
+        },
+        {
+            "originUrl":"https://s3.example.com/image5.jpg",
+            "passed":false,
+            "error":"NSFW"
+        }
+    ]
 }
 ```
 
@@ -220,27 +228,40 @@ sequenceDiagram
 #### Request
 ```json
 {
-  "userId": "user_12345",
-  "images": [
-    {
-      "originUrl": "https://s3.example.com/temp/image1.jpg",
-      "uploadUrl": "https://s3.example.com/uploads/user_12345/image1.jpg",
-      "imageKey": "uploads/user_12345/image1.jpg"
-      "sequence": 0
-    },
-    {
-      "originUrl": "https://s3.example.com/temp/image1.jpg",
-      "uploadUrl": "https://s3.example.com/uploads/user_12345/image1.jpg",
-      "imageKey": "uploads/user_12345/image1.jpg"
-      "sequence": 1
-    },
-    {
-      "originUrl": "https://s3.example.com/temp/image1.jpg",
-      "uploadUrl": "https://s3.example.com/uploads/user_12345/image1.jpg",
-      "imageKey": "uploads/user_12345/image1.jpg"
-      "sequence": 2
-    }
-  ]
+    "userId":123,
+    "batchId":"123e4567-e89b-12d3-a456-426614174000",
+    "images":[
+        {
+            "sequence":0,
+            "targetImage":"https://s3.example.com/image1.jpg",
+            "taskId":"123e4567-e89b-12d3-a456-426614174001",
+            "fileUploadInfo":{
+                "fileId":45,
+                "objectKey":"sample1.jpg",
+                "presignedUrl":"https://s3.example.com/sample-upload1.jpg"
+            }
+        },
+        {
+            "sequence":1,
+            "targetImage":"https://s3.example.com/image2.jpg",
+            "taskId":"123e4567-e89b-12d3-a456-426614174002",
+            "fileUploadInfo":{
+                "fileId":46,
+                "objectKey":"sample2.jpg",
+                "presignedUrl":"https://s3.example.com/sample-upload2.jpg"
+            }
+        },
+        {
+            "sequence":2,
+            "targetImage":"https://s3.example.com/image3.jpg",
+            "taskId":"123e4567-e89b-12d3-a456-426614174003",
+            "fileUploadInfo":{
+                "fileId":47,
+                "objectKey":"sample3.jpg",
+                "presignedUrl":"https://s3.example.com/sample-upload3.jpg"
+            }
+        }
+    ]
 }
 ```
 
@@ -254,29 +275,25 @@ sequenceDiagram
 #### Response (202 Accepted)
 ```json
 {
-  "taskId": "01ARZ3NDEKTSV4RRFFQ69G5FAV",
-  "status": "PROCESSING",
-  "queued": 7,
-  "taskIds": [
+  "batchId": "123e4567-e89b-12d3-a456-426614174000",
+  "status": "IN_PROGRESS",
+  "meta": {
+    "total": 3,
+    "completed": 1,
+    "processing": 2
+  },
+  "results": [
     {
-      "originUrl": "https://s3.example.com/temp/image1.jpg",
-      "taskId": "01ARZ3NDEKTSV4RRFFQ69G5FAV"
+        "taskId" : "123e4567-e89b-12d3-a456-426614174001",
+        "status": "PREPROCESSING"
     },
     {
-      "originUrl": "https://s3.example.com/temp/image1.jpg",
-      "taskId": "01ARZ3NDEKTSV4RRFFQ69G5FAV"
+        "taskId" : "123e4567-e89b-12d3-a456-426614174002",
+        "status": "PREPROCESSING"
     },
     {
-      "originUrl": "https://s3.example.com/temp/image1.jpg",
-      "taskId": "01ARZ3NDEKTSV4RRFFQ69G5FAV"
-    },
-    {
-      "originUrl": "https://s3.example.com/temp/image1.jpg",
-      "taskId": "01ARZ3NDEKTSV4RRFFQ69G5FAV"
-    },
-    {
-      "originUrl": "https://s3.example.com/temp/image1.jpg",
-      "taskId": "01ARZ3NDEKTSV4RRFFQ69G5FAV"
+        "taskId" : "123e4567-e89b-12d3-a456-426614174003",
+        "status": "PREPROCESSING"
     }
   ]
 }
@@ -327,118 +344,95 @@ sequenceDiagram
 #### Request
 | 파라미터 | 위치 | 타입 | 필수 | 설명 |
 |----------|------|------|:----:|------|
-| `taskId` | path | string | o | 작업 식별자 |
+| `batchId` | path | string | o | 작업 식별자 |
 
 #### Response - 진행 중 (200 OK)
 ```json
 {
-  "taskId": "01ARZ3NDEKTSV4RRFFQ69G5FAV",
-  "status": "PROCESSING",
-  "meta": {
-    "total": 7,
-    "completed": 3,
-    "processing": 4,
-    "isFinished": false
-  },
-  "results": [
-    {
-        "taskId" : "01ARZ3NDEKTSV4RRFFQ69G5FAV",
-        "originUrl": "<https://s3.example.com/temp/image1.jpg>",
-        "status": "COMPLETED",
-        "progress": {
-            "backgroundRemoval": "DONE",
-            "analysis": "DONE"
+    "batchId":"123e4567-e89b-12d3-a456-426614174000",
+    "status":"IN_PROGRESS",
+    "meta":{
+        "total":3,
+        "completed":1,
+        "processing":2,
+        "isFinished":false
+    },
+    "results":[
+        {
+            "taskId":"123e4567-e89b-12d3-a456-426614174001",
+            "status":"PREPROCESSING"
         },
-        "backgroundRemoval" : {
-            "imageKey": "uploads/user_12345/image1.jpg"
+        {
+            "taskId":"123e4567-e89b-12d3-a456-426614174002",
+            "status":"ANALYZING",
+            "fileId":2
         },
-        "analysis": {
-            "attributes": {
-                "category": "상의",
-                "color": ["빨강"],
-                "material": ["니트"],
-                "styleTags": ["캐주얼", "따뜻한"]
+        {
+            "taskId":"123e4567-e89b-12d3-a456-426614174003",
+            "status":"COMPLETED",
+            "fileId":3,
+            "analysis":{
+                "attributes":{
+                    "category":"상의",
+                    "color":[
+                        "빨강"
+                    ],
+                    "material":[
+                        "니트"
+                    ],
+                    "styleTags":[
+                        "캐주얼",
+                        "따뜻한"
+                    ]
+                }
             }
         }
-    },
-    {
-        "taskId" : "01ARZ3NDEKTSV4RRFFQ69G5FAV",
-        "originUrl": "<https://s3.example.com/temp/image5.jpg>",
-        "status": "PROCESSING",
-        "progress": {
-            "backgroundRemoval": "IN_PROGRESS",
-            "analysis": "IN_PROGRESS"
-        }
-    },
-    {
-        "taskId" : "01ARZ3NDEKTSV4RRFFQ69G5FAV",
-        "originUrl": "<https://s3.example.com/temp/image1.jpg>",
-        "status": "PROCESSING",
-        "progress": {
-            "backgroundRemoval": "DONE",
-            "analysis": "IN_PROGRESS"
-        },
-        "backgroundRemoval" : {
-            "imageKey": "uploads/user_12345/image1.jpg"
-        }
-    }...
-  ]
+    ]
 }
 ```
 
 #### Response - 완료 (200 OK)
 ```json
 {
-  "taskId": "01ARZ3NDEKTSV4RRFFQ69G5FAV",
-  "status": "COMPLETED",
-  "meta": {
-    "total": 7,
-    "completed": 7,
-    "processing": 0,
-    "isFinished": True
-  },
-  "results": [
-    {
-        "taskId" : "01ARZ3NDEKTSV4RRFFQ69G5FAV",
-        "originUrl": "<https://s3.example.com/temp/image1.jpg>",
-        "status": "COMPLETED",
-        "progress": {
-            "background_removal": "DONE",
-            "analysis": "DONE"
-        },
-        "backgroundRemoval" : {
-            "imageKey": "uploads/user_12345/image1.jpg"
-        },
-        "analysis": {
-            "attributes": {
-                "category": "상의",
-                "color": ["빨강"],
-                "material": ["니트"],
-                "styleTags": ["캐주얼", "따뜻한"]
-            }
-        }
+    "batchId":"123e4567-e89b-12d3-a456-426614174000",
+    "status":"COMPLETED",
+    "meta":{
+        "total":3,
+        "completed":1,
+        "processing":2,
+        "isFinished":false
     },
-    {
-        "taskId" : "01ARZ3NDEKTSV4RRFFQ69G5FAV",
-        "originUrl": "<https://s3.example.com/temp/image5.jpg>",
-        "status": "COMPLETED",
-        "progress": {
-            "background_removal": "DONE",
-            "analysis": "DONE"
+    "results":[
+        {
+            "taskId":"123e4567-e89b-12d3-a456-426614174001",
+            "status":"COMPLETED"
         },
-        "backgroundRemoval" : {
-            "imageKey": "uploads/user_12345/image1.jpg"
+        {
+            "taskId":"123e4567-e89b-12d3-a456-426614174002",
+            "status":"COMPLETED",
+            "fileId":2
         },
-        "analysis": {
-            "attributes": {
-                "category": "상의",
-                "color": ["빨강"],
-                "material": ["니트"],
-                "styleTags": ["캐주얼", "따뜻한"]
+        {
+            "taskId":"123e4567-e89b-12d3-a456-426614174003",
+            "status":"COMPLETED",
+            "fileId":3,
+            "analysis":{
+                "attributes":{
+                    "category":"상의",
+                    "color":[
+                        "빨강"
+                    ],
+                    "material":[
+                        "니트"
+                    ],
+                    "styleTags":[
+                        "캐주얼",
+                        "따뜻한"
+                    ]
+                }
             }
         }
-    }...
-  ]
+    ]
 }
 ```
 
@@ -479,21 +473,25 @@ sequenceDiagram
 #### Request
 ```json
 {
-  "user_id": "user_12345",
-  "item_id": "cloth_a1b2c3",
-  "image_url": "https://s3.example.com/processed/user_12345/cloth_a1b2c3.png",
-  "metadata": {
-    "category": "상의",
-    "color": "빨강",
-    "material": "니트"
-  }
+    "userId":123,
+    "clothesId":10,
+    "imageUrl":"https://s3.example.com/asdfasdfasdfasdf.png",
+    "metadata":{
+        "category":"상의",
+        "color":[
+            "빨강"
+        ],
+        "material":[
+            "니트"
+        ]
+    }
 }
 ```
 
 #### Response (200 OK)
 ```json
 {
-  "item_id": "cloth_a1b2c3",
+  "clothesId": "10",
   "caption": "빨강 니트 상의 캐주얼 따뜻한",
   "indexed": true
 }
@@ -517,7 +515,7 @@ sequenceDiagram
 #### 개요
 | 항목 | 내용 |
 |------|------|
-| Endpoint | `/v1/closet/{itemId}` |
+| Endpoint | `/v1/closet/{clothesId}` |
 | Method | `DELETE` |
 | 설명 | Qdrant 벡터DB에서 아이템 삭제 |
 | 처리 방식 | 동기 (~50ms) |
@@ -544,16 +542,10 @@ sequenceDiagram
 #### Request
 | 파라미터 | 위치 | 타입 | 필수 | 설명 |
 |----------|------|------|:----:|------|
-| `itemId` | path | string | o | 삭제할 아이템 ID |
+| `clothesId` | path | string | o | 삭제할 아이템 ID |
 | `user_id` | query | string | o | 사용자 식별자(소유권 확인) |
 
-#### Response (200 OK)
-```json
-{
-  "item_id": "cloth_a1b2c3",
-  "deleted": true
-}
-```
+#### Response (204 OK)
 
 #### 에러 코드
 | 코드 | HTTP | 설명 |
@@ -579,45 +571,85 @@ sequenceDiagram
 #### Request
 ```json
 {
-  "user_id": "user_12345",
-  "query": "내일 면접인데 깔끔하면서 너무 딱딱하지 않은 코디 추천해줘",
-  "session_id": null,
-  "weather": {
-    "temperature": 15,
-    "condition": "sunny"
-  },
-  "image_url": "https://s3.example.com/outfits/outfit_001.png"
+    "userId":123,
+    "query":"내일 면접인데 깔끔하면서 너무 딱딱하지 않은 코디 추천해줘",
+    "sessionId":null,
+    "weather":{
+        "temperature":15,
+        "condition":"sunny"
+    },
+    "urls":[
+        {
+            "fileId":46,
+            "objectKey":"sample100.jpg",
+            "presignedUrl":"https://s3.example.com/sample-upload100.jpg"
+        },
+        {
+            "fileId":47,
+            "objectKey":"sample101.jpg",
+            "presignedUrl":"https://s3.example.com/sample-upload101.jpg"
+        },
+        {
+            "fileId":48,
+            "objectKey":"sample102.jpg",
+            "presignedUrl":"https://s3.example.com/sample-upload102.jpg"
+        }
+    ]
 }
 ```
 
 #### Response (200 OK)
 ```json
 {
-  "query_summary": "면접에 어울리는 세미포멀 코디입니다",
-  "outfits": [
-    {
-      "outfit_id": "outfit_001",
-      "description": "네이비 블레이저와 슬랙스로 구성한 정돈된 느낌의 코디",
-      "fallback_notice": null,
-      "items": [
-        { "item_id": "cloth_123" },
-        { "item_id": "cloth_456" },
-        { "item_id": "cloth_789" }
-      ],
-      "image_url": "https://s3.example.com/outfits/outfit_001.png"
-    },
-    {
-      "outfit_id": "outfit_002",
-      "description": "니트와 면바지로 구성한 편안하면서 깔끔한 코디",
-      "fallback_notice": "정장 바지가 없어서 면바지로 대체했어요",
-      "items": [
-        { "item_id": "cloth_234" },
-        { "item_id": "cloth_567" }
-      ],
-      "image_url": "https://s3.example.com/outfits/outfit_002.png"
-    }
-  ],
-  "session_id": null
+    "querySummary":"면접에 어울리는 세미포멀 코디입니다",
+    "outfits":[
+        {
+            "outfitId":"outfit_001",
+            "description":"네이비 블레이저와 슬랙스로 구성한 정돈된 느낌의 코디",
+            "fallbackNotice":null,
+            "items":[
+                {
+                    "clothesId":50
+                },
+                {
+                    "clothesId":51
+                },
+                {
+                    "clothesId":52
+                }
+            ],
+            "fileId":46
+        },
+        {
+            "outfitId":"outfit_002",
+            "description":"니트와 면바지로 구성한 편안하면서 깔끔한 코디",
+            "fallbackNotice":"정장 바지가 없어서 면바지로 대체했어요",
+            "items":[
+                {
+                    "clothesId":53
+                },
+                {
+                    "clothesId":54
+                }
+            ],
+            "fileId":47
+        },
+        {
+            "outfitId":"outfit_003",
+            "description":"예쁜 옷으로 구성한 멋진 코디",
+            "fallbackNotice":null,
+            "items":[
+                {
+                    "clothesId":55
+                },
+                {
+                    "clothesId":56
+                }
+            ],
+            "fileId":48
+        }
+    ],
+    "sessionId":null
 }
 ```
 
@@ -656,43 +688,93 @@ result_message | string \| null | 코디 구성 시 제약사항 안내 메시�
 #### Request
 ```json
 {
-  "user_id": "user_12345",
-  "query": "3만원 이하 Y2K 감성 크롭탑 코디",
-  "session_id": null
+    "userId": 123,
+    "query": "3만원 이하 Y2K 감성 크롭탑 코디",
+    "sessionId": null
 }
 ```
 #### Response (200 OK)
 ```json
 {
-  "query_summary": "Y2K 감성의 크롭탑 코디입니다 (3만원 이하)",
-  "outfits": [
-    {
-      "outfit_id": "outfit_s001",
-      "items": [
+    "querySummary":"Y2K 감성의 크롭탑 코디입니다 (3만원 이하)",
+    "outfits":[
         {
-          "product_id": "prod_001",
-          "title": "Y2K 빈티지 크롭탑",
-          "brand": "무신사스탠다드",
-          "price": 29000,
-          "image_url": "https://image.musinsa.com/images/goods_img/001.jpg",
-          "link": "https://www.musinsa.com/app/goods/001",
-          "source": "musinsa",
-          "category": "상의"
+            "outfitId":"outfit_s001",
+            "items":[
+                {
+                    "productId":"prod_001",
+                    "title":"Y2K 빈티지 크롭탑",
+                    "brand":"무신사스탠다드",
+                    "price":29000,
+                    "imageUrl":"https://image.musinsa.com/images/goods_img/001.jpg",
+                    "link":"https://www.musinsa.com/app/goods/001",
+                    "source":"musinsa",
+                    "category":"상의"
+                },
+                {
+                    "productId":"prod_002",
+                    "title":"로우라이즈 와이드 데님",
+                    "brand":"무신사스탠다드",
+                    "price":45000,
+                    "imageUrl":"https://image.musinsa.com/images/goods_img/002.jpg",
+                    "link":"https://www.musinsa.com/app/goods/002",
+                    "source":"musinsa",
+                    "category":"하의"
+                }
+            ]
         },
         {
-          "product_id": "prod_002",
-          "title": "로우라이즈 와이드 데님",
-          "brand": "무신사스탠다드",
-          "price": 45000,
-          "image_url": "https://image.musinsa.com/images/goods_img/002.jpg",
-          "link": "https://www.musinsa.com/app/goods/002",
-          "source": "musinsa",
-          "category": "하의"
+            "outfitId":"outfit_s002",
+            "items":[
+                {
+                    "productId":"prod_001",
+                    "title":"Y2K 빈티지 크롭탑",
+                    "brand":"무신사스탠다드",
+                    "price":29000,
+                    "imageUrl":"https://image.musinsa.com/images/goods_img/001.jpg",
+                    "link":"https://www.musinsa.com/app/goods/001",
+                    "source":"musinsa",
+                    "category":"상의"
+                },
+                {
+                    "productId":"prod_002",
+                    "title":"로우라이즈 와이드 데님",
+                    "brand":"무신사스탠다드",
+                    "price":45000,
+                    "imageUrl":"https://image.musinsa.com/images/goods_img/002.jpg",
+                    "link":"https://www.musinsa.com/app/goods/002",
+                    "source":"musinsa",
+                    "category":"하의"
+                }
+            ]
+        },
+        {
+            "outfitId":"outfit_s001]3",
+            "items":[
+                {
+                    "productId":"prod_001",
+                    "title":"Y2K 빈티지 크롭탑",
+                    "brand":"무신사스탠다드",
+                    "price":29000,
+                    "imageUrl":"https://image.musinsa.com/images/goods_img/001.jpg",
+                    "link":"https://www.musinsa.com/app/goods/001",
+                    "source":"musinsa",
+                    "category":"상의"
+                },
+                {
+                    "productId":"prod_002",
+                    "title":"로우라이즈 와이드 데님",
+                    "brand":"무신사스탠다드",
+                    "price":45000,
+                    "imageUrl":"https://image.musinsa.com/images/goods_img/002.jpg",
+                    "link":"https://www.musinsa.com/app/goods/002",
+                    "source":"musinsa",
+                    "category":"하의"
+                }
+            ]
         }
-      ]
-    }
-  ],
-  "session_id": null
+    ],
+    "sessionId":null
 }
 ```
 
