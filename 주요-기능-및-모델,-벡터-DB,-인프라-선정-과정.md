@@ -973,10 +973,10 @@ CLIP 단독으로 완결 판단 어려움 → LLM 보조 필요
 ### 4. 의사결정 근거
 - **중복 체크**: 
     - **dHash** 및 **pHash** 방식을 고려했으나 1/21 임베딩 모델과 비교했을 때 잘 체크를 못한다.
-    - 수정 사항 : Hash 방식 대신 Marqo-FashionSigLIP 모델이 정밀도와 재현율을 같이 고려한 F1-Score 고려했을 때 가장 낫다고 판단
+    - 수정 사항 : Hash 방식 대신 Marqo-FashionSigLIP 모델이 정밀도와 재현율을 같이 고려한 F1-Score 고려했을 때 가장 낫다고 판단 -> 
 - 어뷰징 : 
     - 도메인 체크 : 탐지, 분류, VLM으로 실제 정밀도, 재현율, f1-score 및 VRAM, Latency 확인
-    - NSFW 체크 : 
+    - NSFW 체크 : Falcons.ai에서 제공하는 nsfw_image_detection
 
 
 **중복 체크 테스트**
