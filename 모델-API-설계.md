@@ -180,14 +180,10 @@ AI 모델 동작:
 #### 에러 코드
 | Step | 코드 | HTTP | 설명 |
 |:----:|------|:----:|------|
-| 1 | `INVALID_FORMAT` | 400 | 지원하지 않는 이미지 포맷 |
-| 1 | `FILE_TOO_LARGE` | 400 | 파일 크기 10MB 초과 |
-| 2a | `EXACT_DUPLICATE` | 422 | 완전 동일 이미지 존재 |
-| 2b | `SIMILAR_ITEM` | 422 | 유사 아이템 존재 (similarity ≥ 0.95) |
-| 3 | `NOT_FASHION` | 422 | 패션 아이템 아님 |
-| 4 | `NSFW_DETECTED` | 422 | 부적절 콘텐츠 감지 |
-| 5 | `TOO_BLURRY` | 422 | 이미지 품질 불량 |
-| - | `ALL_VALIDATION_FAILED` | 422 | 모든 이미지 검증 실패 |
+| 1 | `INVALID_REQUEST` | 400 | 필수 필드 누락 |
+| 1 | `VALIDATION_ERROR` | 422 | 이미지 개수 오류 |
+| 1 | `SERVER_ERROR` | 500 | 서버 오류 |
+
 
 ---
 
@@ -304,8 +300,8 @@ sequenceDiagram
 |------|:----:|------|
 | `INVALID_REQUEST` | 400 | 필수 필드 누락/형식 오류 |
 | `ALREADY_PROCESSING` | 409 | 이미 처리 중인 작업 |
-| `NO_VALID_IMAGES` | 422 | 분석할 이미지 없음 |
-
+| `VALIDATION_ERROR` | 422 | 이미지 1개이상 10개이하 |
+| 'SERVER_ERROR' | 500 | 서버 오류 | 
 ---
 
 ### 3.3 분석 상태 조회 API (Polling)
@@ -439,8 +435,9 @@ sequenceDiagram
 #### 에러 코드
 | 코드 | HTTP | 설명 |
 |------|:----:|------|
-| `TASK_NOT_FOUND` | 404 | 존재하지 않는 task_id |
-| `TASK_EXPIRED` | 410 | 만료된 작업(예: 24시간 후 삭제) |
+| `BATCH_NOT_FOUND` | 404 | 존재하지 않는 batch_id |
+| 'SERVER_ERROR' | 500 | 서버 오류 | 
+| `BATCH_EXPIRED` | 410 | 만료된 작업(예: 1시간 후 삭제) |
 
 ---
 
