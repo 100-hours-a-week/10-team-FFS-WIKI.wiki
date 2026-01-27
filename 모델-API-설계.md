@@ -30,7 +30,7 @@
 
 AI 모델은 다음을 수행합니다.
 - 업로드 이미지가 패션 아이템인지 검증(어뷰징 체크)
-- 중복 이미지 및 유사 아이템 감지(해시 + 벡터 유사도)
+- 중복 이미지 및 유사 아이템 감지(추후 V2 도입 검토)
 - NSFW 및 품질 불량 이미지 필터링
 - 배경 제거 후 카테고리/색상/소재/스타일 자동 분석
 - 분석 결과를 BE로 전달 → 사용자가 수정 가능한 UI 제공(FE)
@@ -162,11 +162,6 @@ AI 모델 동작:
         {
             "originUrl":"https://s3.example.com/image3.jpg",
             "passed":true
-        },
-        {
-            "originUrl":"https://s3.example.com/image4.jpg",
-            "passed":false,
-            "error":"DUPLICATE"
         },
         {
             "originUrl":"https://s3.example.com/image5.jpg",
