@@ -178,11 +178,11 @@ AI 모델 동작:
 ```
 
 #### 에러 코드
-| Step | 코드 | HTTP | 설명 |
-|:----:|------|:----:|------|
-| 1 | `INVALID_REQUEST` | 400 | 필수 필드 누락 |
-| 1 | `VALIDATION_ERROR` | 422 | 이미지 개수 오류 |
-| 1 | `SERVER_ERROR` | 500 | 서버 오류 |
+| 코드 | HTTP | 설명 |
+|------|:----:|------|
+| `INVALID_REQUEST` | 400 | 필수 필드 누락 |
+| `VALIDATION_ERROR` | 422 | 이미지 개수 오류 |
+| `SERVER_ERROR` | 500 | 서버 오류 |
 
 
 ---
