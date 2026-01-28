@@ -99,13 +99,13 @@ AI 모델 동작:
 
 | 분류 | Method | Endpoint | 설명 | 처리 방식 |
 |------|:------:|----------|------|:---------:|
-| 이미지 검증 | POST | `/v1/closet/validate` | 이미지 어뷰징 체크 | 동기 |
-| 이미지 분석 | POST | `/v1/closet/analyze` | 배경 제거 + AI 분석 시작 | 비동기 |
-| 분석 상태 조회 | GET | `/v1/closet/batches/{batchId}` | 진행률 및 결과 조회 | Polling |
-| 임베딩 저장 | POST | `/v1/closet/embedding` | 벡터 생성 및 Qdrant 저장 | 동기 |
-| 아이템 삭제 | DELETE | `/v1/closet/{clothesId}` | Qdrant 벡터 삭제 | 동기 |
-| 코디 추천 | POST | `/v1/closet/outfit` | 내 옷장 기반 코디 추천 | 동기 |
-| 쇼핑 검색 | POST | `/v1/shop/outfit` | 상품 기반 코디 추천 | 동기 |
+| 이미지 검증 | POST | `/ai/v1/closet/validate` | 이미지 어뷰징 체크 | 동기 |
+| 이미지 분석 | POST | `/ai/v1/closet/analyze` | 배경 제거 + AI 분석 시작 | 비동기 |
+| 분석 상태 조회 | GET | `/ai/v1/closet/batches/{batchId}` | 진행률 및 결과 조회 | Polling |
+| 임베딩 저장 | POST | `/ai/v1/closet/embedding` | 벡터 생성 및 Qdrant 저장 | 동기 |
+| 아이템 삭제 | DELETE | `/ai/v1/closet/{clothesId}` | Qdrant 벡터 삭제 | 동기 |
+| 코디 추천 | POST | `/ai/v1/closet/outfit` | 내 옷장 기반 코디 추천 | 동기 |
+| 쇼핑 검색 | POST | `/ai/v2/shop/outfit` | 상품 기반 코디 추천 | 동기 |
 
 ---
 
@@ -116,7 +116,7 @@ AI 모델 동작:
 #### 개요
 | 항목 | 내용 |
 |------|------|
-| Endpoint | `/v1/closet/validate` |
+| Endpoint | `/ai/v1/closet/validate` |
 | Method | `POST` |
 | 설명 | 이미지 포맷/용량/중복/유사/패션 여부/NSFW/품질 검증 |
 | 처리 방식 | 동기 (즉시 반환) |
@@ -202,7 +202,7 @@ AI 모델 동작:
 #### 개요
 | 항목 | 내용 |
 |------|------|
-| Endpoint | `/v1/closet/analyze` |
+| Endpoint | `/ai/v1/closet/analyze` |
 | Method | `POST` |
 | 설명 | 검증 통과 이미지 배경 제거 및 AI 분석 시작 |
 | 처리 방식 | 비동기 (즉시 202 반환) |
@@ -214,7 +214,7 @@ sequenceDiagram
     participant AI as AI Service
     participant GPU as GPU Worker (RunPod)
     participant S3 as S3 Storage
-    BE->>AI: POST /v1/closet/analyze (images)
+    BE->>AI: POST /ai/v1/closet/analyze (images)
     AI-->>BE: 202 Accepted (task_id 즉시 반환)
 
     Note over AI,GPU: 백그라운드 처리 시작
@@ -319,7 +319,7 @@ sequenceDiagram
 #### 개요
 | 항목 | 내용 |
 |------|------|
-| Endpoint | `/v1/closet/tasks/{taskId}` |
+| Endpoint | `/ai/v1/closet/tasks/{taskId}` |
 | Method | `GET` |
 | 설명 | 분석 작업 진행 상태 및 결과 조회 |
 | 처리 방식 | Polling |
@@ -336,7 +336,7 @@ sequenceDiagram
     participant BE as Spring Backend
     participant AI as AI Service
     loop Polling (기본 5초, 백오프 적용)
-        BE->>AI: GET /v1/closet/tasks/{taskId}
+        BE->>AI: GET /ai/v1/closet/tasks/{taskId}
         alt 처리 중
             AI-->>BE: status: PROCESSING, progress/meta
         else 완료
@@ -544,7 +544,7 @@ sequenceDiagram
 #### 개요
 | 항목 | 내용 |
 |------|------|
-| Endpoint | `/v1/closet/embedding` |
+| Endpoint | `/ai/v1/closet/embedding` |
 | Method | `POST` |
 | 설명 | 메타데이터 캡션 생성 → 임베딩 → Qdrant 저장 |
 | 처리 방식 | 동기 (~200ms) |
@@ -556,7 +556,7 @@ sequenceDiagram
     participant AI as AI Service
     participant EMB as Embedding Model
     participant Qdrant as Qdrant
-    BE->>AI: POST /v1/closet/embedding
+    BE->>AI: POST /ai/v1/closet/embedding
     AI->>AI: 메타데이터 → 캡션 조합
     AI->>EMB: 캡션 텍스트 임베딩
     EMB-->>AI: 768차원 벡터 반환
@@ -630,7 +630,7 @@ sequenceDiagram
 #### 개요
 | 항목 | 내용 |
 |------|------|
-| Endpoint | `/v1/closet/{clothesId}` |
+| Endpoint | `/ai/v1/closet/{clothesId}` |
 | Method | `DELETE` |
 | 설명 | Qdrant 벡터DB에서 아이템 삭제 |
 | 처리 방식 | 동기 (~50ms) |
@@ -641,7 +641,7 @@ sequenceDiagram
     participant BE as Spring Backend
     participant AI as AI Service
     participant Qdrant as Qdrant
-    BE->>AI: DELETE /v1/closet/{itemId}?user_id=xxx
+    BE->>AI: DELETE /ai/v1/closet/{itemId}?user_id=xxx
     AI->>Qdrant: 소유권 확인 (user_id 매칭)
     alt 소유권 확인 성공
         AI->>Qdrant: delete point (item_id)
@@ -678,7 +678,7 @@ sequenceDiagram
 #### 개요
 | 항목 | 내용 |
 |------|------|
-| Endpoint | `/v1/closet/outfit` |
+| Endpoint | `/ai/v1/closet/outfit` |
 | Method | `POST` |
 | 설명 | 자연어 요청 분석 → 내 옷장에서 코디 추천 |
 | 처리 방식 | 동기 (5~15초) |
@@ -795,7 +795,7 @@ result_message | string \| null | 코디 구성 시 제약사항 안내 메시�
 #### 개요
 | 항목 | 내용 |
 |------|------|
-| Endpoint | `/v1/shop/outfit` |
+| Endpoint | `/ai/v2/shop/outfit` |
 | Method | `POST` |
 | 설명 | 자연어 검색 → 상품 기반 코디 조합 추천 |
 | 처리 방식 | 동기 (3~10초) |
@@ -1034,12 +1034,12 @@ sequenceDiagram
 
 | API | 방식 | 이유 |
 |-----|------|------|
-| `/v1/closet/validate` | 동기 | 1~2초 소요, 즉시 결과 필요 |
-| `/v1/closet/analyze` | Polling | 수십 초~수 분 소요, 진행률 표시 필요 |
-| `/v1/closet/embedding` | 동기 | ~200ms 소요 |
-| `/v1/closet/{itemId}` | 동기 | ~50ms 소요 |
-| `/v1/closet/outfit` | 동기 | 5~15초 소요, HTTP 타임아웃 내 처리 가능 |
-| `/v1/shop/outfit` | 동기 | 3~10초 소요, HTTP 타임아웃 내 처리 가능 |
+| `/ai/v1/closet/validate` | 동기 | 1~2초 소요, 즉시 결과 필요 |
+| `/ai/v1/closet/analyze` | Polling | 수십 초~수 분 소요, 진행률 표시 필요 |
+| `/ai/v1/closet/embedding` | 동기 | ~200ms 소요 |
+| `/ai/v1/closet/{itemId}` | 동기 | ~50ms 소요 |
+| `/ai/v1/closet/outfit` | 동기 | 5~15초 소요, HTTP 타임아웃 내 처리 가능 |
+| `/ai/v2/shop/outfit` | 동기 | 3~10초 소요, HTTP 타임아웃 내 처리 가능 |
 
 ---
 
@@ -1058,11 +1058,11 @@ Polling 방식은 구현이 단순하고 안정적이며, 별도의 수신 엔�
 ### 5.1 AI 서버의 역할
 | 역할 | 설명 | 관련 API |
 |------|------|----------|
-| 이미지 품질 게이트 | 부적절한 이미지 필터링 | `/v1/closet/validate` |
-| 이미지 프로세싱 | 배경 제거, 분석, 캡셔닝 | `/v1/closet/analyze`, `/v1/closet/tasks/{taskId}` |
-| 벡터 관리 | 임베딩 생성, Qdrant CRUD | `/v1/closet/embedding`, `DELETE /v1/closet/{itemId}` |
-| 지능형 검색 | 자연어 → 벡터 검색 | `/v1/closet/outfit`, `/v1/shop/outfit` |
-| 코디 추론 | LLM 기반 코디 조합/평가 | `/v1/closet/outfit`, `/v1/shop/outfit` |
+| 이미지 품질 게이트 | 부적절한 이미지 필터링 | `/ai/v1/closet/validate` |
+| 이미지 프로세싱 | 배경 제거, 분석, 캡셔닝 | `/ai/v1/closet/analyze`, `/ai/v1/closet/tasks/{taskId}` |
+| 벡터 관리 | 임베딩 생성, Qdrant CRUD | `/ai/v1/closet/embedding`, `DELETE /ai/v1/closet/{itemId}` |
+| 지능형 검색 | 자연어 → 벡터 검색 | `/ai/v1/closet/outfit`, `/ai/v2/shop/outfit` |
+| 코디 추론 | LLM 기반 코디 조합/평가 | `/ai/v1/closet/outfit`, `/ai/v2/shop/outfit` |
 
 ### 5.2 책임 분리
 | 구분 | Spring Backend | AI Service |
