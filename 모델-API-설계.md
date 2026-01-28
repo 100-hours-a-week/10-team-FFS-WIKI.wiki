@@ -132,7 +132,8 @@ AI 모델 동작:
         "https://s3.example.com/image4.jpg",
         "https://s3.example.com/image5.jpg"
     ]
-}```
+}
+```
 
 
 
@@ -147,6 +148,7 @@ AI 모델 동작:
 
 
 ```json
+
 {
     "success":true,
     "validationSummary":{
