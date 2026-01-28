@@ -132,7 +132,9 @@ AI 모델 동작:
         "https://s3.example.com/image4.jpg",
         "https://s3.example.com/image5.jpg"
     ]
-}```
+}
+```
+
 
 | 필드 | 타입 | 필수 | 설명 | 제약조건 |
 |------|------|:----:|------|----------|
@@ -141,6 +143,7 @@ AI 모델 동작:
 
 #### Response (200 OK)
 > 주의: validate는 “검증 결과”만 반환하며, 비동기 작업 식별자는 analyze에서 발급합니다.
+
 
 ```json
 {
