@@ -30,7 +30,7 @@
 
 AI 모델은 다음을 수행합니다.
 - 업로드 이미지가 패션 아이템인지 검증(어뷰징 체크)
-- 중복 이미지 및 유사 아이템 감지(추후 V2 도입 검토)
+- 중복 이미지 및 유사 아이템 감지(해시 + 벡터 유사도)
 - NSFW 및 품질 불량 이미지 필터링
 - 배경 제거 후 카테고리/색상/소재/스타일 자동 분석
 - 분석 결과를 BE로 전달 → 사용자가 수정 가능한 UI 제공(FE)
@@ -132,9 +132,7 @@ AI 모델 동작:
         "https://s3.example.com/image4.jpg",
         "https://s3.example.com/image5.jpg"
     ]
-}
-```
-
+}```
 
 | 필드 | 타입 | 필수 | 설명 | 제약조건 |
 |------|------|:----:|------|----------|
@@ -143,7 +141,6 @@ AI 모델 동작:
 
 #### Response (200 OK)
 > 주의: validate는 “검증 결과”만 반환하며, 비동기 작업 식별자는 analyze에서 발급합니다.
-
 
 ```json
 {
@@ -167,6 +164,11 @@ AI 모델 동작:
             "passed":true
         },
         {
+            "originUrl":"https://s3.example.com/image4.jpg",
+            "passed":false,
+            "error":"DUPLICATE"
+        },
+        {
             "originUrl":"https://s3.example.com/image5.jpg",
             "passed":false,
             "error":"NSFW"
@@ -176,12 +178,16 @@ AI 모델 동작:
 ```
 
 #### 에러 코드
-| 코드 | HTTP | 설명 |
-|------|:----:|------|
-| `INVALID_REQUEST` | 400 | 필수 필드 누락 |
-| `VALIDATION_ERROR` | 422 | 이미지 개수 오류 |
-| `SERVER_ERROR` | 500 | 서버 오류 |
-
+| Step | 코드 | HTTP | 설명 |
+|:----:|------|:----:|------|
+| 1 | `INVALID_FORMAT` | 400 | 지원하지 않는 이미지 포맷 |
+| 1 | `FILE_TOO_LARGE` | 400 | 파일 크기 10MB 초과 |
+| 2a | `EXACT_DUPLICATE` | 422 | 완전 동일 이미지 존재 |
+| 2b | `SIMILAR_ITEM` | 422 | 유사 아이템 존재 (similarity ≥ 0.95) |
+| 3 | `NOT_FASHION` | 422 | 패션 아이템 아님 |
+| 4 | `NSFW_DETECTED` | 422 | 부적절 콘텐츠 감지 |
+| 5 | `TOO_BLURRY` | 422 | 이미지 품질 불량 |
+| - | `ALL_VALIDATION_FAILED` | 422 | 모든 이미지 검증 실패 |
 
 ---
 
@@ -298,8 +304,8 @@ sequenceDiagram
 |------|:----:|------|
 | `INVALID_REQUEST` | 400 | 필수 필드 누락/형식 오류 |
 | `ALREADY_PROCESSING` | 409 | 이미 처리 중인 작업 |
-| `VALIDATION_ERROR` | 422 | 이미지 1개이상 10개이하 |
-| 'SERVER_ERROR' | 500 | 서버 오류 | 
+| `NO_VALID_IMAGES` | 422 | 분석할 이미지 없음 |
+
 ---
 
 ### 3.3 분석 상태 조회 API (Polling)
@@ -365,20 +371,35 @@ sequenceDiagram
             "taskId":"123e4567-e89b-12d3-a456-426614174003",
             "status":"COMPLETED",
             "fileId":3,
-            "analysis":{
-                "attributes":{
-                    "category":"상의",
-                    "color":[
-                        "빨강"
+            "major":{
+                "category":"TOP",
+                "color":[
+                    "빨강"
+                ],
+                "material":[
+                    "니트"
+                ],
+                "styleTags":[
+                    "캐주얼",
+                    "따뜻한"
+                ]
+            },
+            "extra":{
+                "metaData":{
+                    "gender":"남녀공용",
+                    "season":[
+                        "봄",
+                        "가을"
                     ],
-                    "material":[
-                        "니트"
-                    ],
-                    "styleTags":[
-                        "캐주얼",
-                        "따뜻한"
+                    "formality":"세미 포멀",
+                    "fit":"오버핏",
+                    "occasion":[
+                        "면접",
+                        "비즈니스 미팅",
+                        "출근"
                     ]
-                }
+                },
+                "caption":"골드 버튼 디테일이 들어간 캐주얼한 스타일의 빨간색 니트입니다."
             }
         }
     ]
@@ -392,38 +413,112 @@ sequenceDiagram
     "status":"COMPLETED",
     "meta":{
         "total":3,
-        "completed":1,
-        "processing":2,
-        "isFinished":false
+        "completed":3,
+        "processing":0,
+        "isFinished":true
     },
     "results":[
         {
             "taskId":"123e4567-e89b-12d3-a456-426614174001",
-            "status":"COMPLETED"
+            "status":"COMPLETED",
+            "fileId":1,
+            "major":{
+                "category":"TOP",
+                "color":[
+                    "네이비"
+                ],
+                "material":[
+                    "코튼"
+                ],
+                "styleTags":[
+                    "캐주얼",
+                    "베이직"
+                ]
+            },
+            "extra":{
+                "metaData":{
+                    "gender":"남성",
+                    "season":[
+                        "봄",
+                        "여름"
+                    ],
+                    "formality":"캐주얼",
+                    "fit":"레귤러",
+                    "occasion":[
+                        "일상",
+                        "데이트"
+                    ]
+                },
+                "caption":"심플한 네이비 코튼 티셔츠입니다."
+            }
         },
         {
             "taskId":"123e4567-e89b-12d3-a456-426614174002",
             "status":"COMPLETED",
-            "fileId":2
+            "fileId":2,
+            "major":{
+                "category":"BOTTOM",
+                "color":[
+                    "블랙"
+                ],
+                "material":[
+                    "데님"
+                ],
+                "styleTags":[
+                    "캐주얼",
+                    "베이직"
+                ]
+            },
+            "extra":{
+                "metaData":{
+                    "gender":"남녀공용",
+                    "season":[
+                        "봄",
+                        "가을"
+                    ],
+                    "formality":"캐주얼",
+                    "fit":"슬림",
+                    "occasion":[
+                        "일상",
+                        "출근"
+                    ]
+                },
+                "caption":"블랙 슬림핏 데님 팬츠입니다."
+            }
         },
         {
             "taskId":"123e4567-e89b-12d3-a456-426614174003",
             "status":"COMPLETED",
             "fileId":3,
-            "analysis":{
-                "attributes":{
-                    "category":"상의",
-                    "color":[
-                        "빨강"
+            "major":{
+                "category":"TOP",
+                "color":[
+                    "빨강"
+                ],
+                "material":[
+                    "니트"
+                ],
+                "styleTags":[
+                    "캐주얼",
+                    "따뜻한"
+                ]
+            },
+            "extra":{
+                "metaData":{
+                    "gender":"남녀공용",
+                    "season":[
+                        "봄",
+                        "가을"
                     ],
-                    "material":[
-                        "니트"
-                    ],
-                    "styleTags":[
-                        "캐주얼",
-                        "따뜻한"
+                    "formality":"세미 포멀",
+                    "fit":"오버핏",
+                    "occasion":[
+                        "면접",
+                        "비즈니스 미팅",
+                        "출근"
                     ]
-                }
+                },
+                "caption":"골드 버튼 디테일이 들어간 캐주얼한 스타일의 빨간색 니트입니다."
             }
         }
     ]
@@ -433,9 +528,8 @@ sequenceDiagram
 #### 에러 코드
 | 코드 | HTTP | 설명 |
 |------|:----:|------|
-| `BATCH_NOT_FOUND` | 404 | 존재하지 않는 batch_id |
-| 'SERVER_ERROR' | 500 | 서버 오류 | 
-| `BATCH_EXPIRED` | 410 | 만료된 작업(예: 1시간 후 삭제) |
+| `TASK_NOT_FOUND` | 404 | 존재하지 않는 task_id |
+| `TASK_EXPIRED` | 410 | 만료된 작업(예: 24시간 후 삭제) |
 
 ---
 
@@ -471,14 +565,35 @@ sequenceDiagram
     "userId":123,
     "clothesId":10,
     "imageUrl":"https://s3.example.com/asdfasdfasdfasdf.png",
-    "metadata":{
-        "category":"상의",
+    "major":{
+        "category":"TOP",
         "color":[
             "빨강"
         ],
         "material":[
             "니트"
+        ],
+        "styleTags":[
+            "캐주얼",
+            "따뜻한"
         ]
+    },
+    "extra":{
+        "metaData":{
+            "gender":"남녀공용",
+            "season":[
+                "봄",
+                "가을"
+            ],
+            "formality":"세미 포멀",
+            "fit":"오버핏",
+            "occasion":[
+                "면접",
+                "비즈니스 미팅",
+                "출근"
+            ]
+        },
+        "caption":"골드 버튼 디테일이 들어간 캐주얼한 스타일의 빨간색 니트입니다."
     }
 }
 ```
@@ -487,7 +602,6 @@ sequenceDiagram
 ```json
 {
   "clothesId": "10",
-  "caption": "빨강 니트 상의 캐주얼 따뜻한",
   "indexed": true
 }
 ```
