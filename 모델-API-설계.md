@@ -319,7 +319,7 @@ sequenceDiagram
 #### 개요
 | 항목 | 내용 |
 |------|------|
-| Endpoint | `/ai/v1/closet/tasks/{taskId}` |
+| Endpoint | `/ai/v1/closet/batches/{batchId}` |
 | Method | `GET` |
 | 설명 | 분석 작업 진행 상태 및 결과 조회 |
 | 처리 방식 | Polling |
