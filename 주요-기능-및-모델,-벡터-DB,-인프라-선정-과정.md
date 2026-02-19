@@ -842,10 +842,8 @@ TPO 검색 한계:
 CLIP 단독으로 완결 판단 어려움 → LLM 보조 필요
 
 
-Adr 003 llm model selection · MD
-복사
 
-# ADR-003: LLM 모델 선택 및 호스팅 전략
+## ADR-003: LLM 모델 선택 및 호스팅 전략
 
 > **예상 도입 버전**: V1
 >
