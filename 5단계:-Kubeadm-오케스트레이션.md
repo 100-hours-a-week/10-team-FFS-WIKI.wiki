@@ -220,7 +220,7 @@ StatefulSet은 데이터 무결성을 위해 단일 인스턴스를 유지합니
 | 10256 | TCP | 모든 노드 | kube-proxy health check |
 | 4789 | UDP | 모든 노드 간 | Calico VXLAN 오버레이 |
 
-**CNI: Calico VXLAN 선택 - 여긴 나도 모름 걍 넘기삼ㅋ**
+**CNI: Calico VXLAN 선택
 
 | CNI | 장점 | 단점 | 선택 여부 |
 | --- | --- | --- | --- |
