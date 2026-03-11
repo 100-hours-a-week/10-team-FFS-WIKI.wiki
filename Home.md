@@ -52,7 +52,7 @@
 
 | 분류 | 기술 |
 |------|------|
-| Frontend | React, TypeScript, Tailwind CSS |
+| Frontend | React, JavaScript |
 | Backend | Spring Boot, Python (FastAPI) |
 | AI/ML | TensorFlow/PyTorch, OpenCV (이미지 분석) |
 | Database | MySQL, Redis |
