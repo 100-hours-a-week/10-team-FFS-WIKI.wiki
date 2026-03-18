@@ -15,13 +15,12 @@
   - [3.5 아이템 삭제 API](#35-아이템-삭제-api)
   - [3.6 코디 추천 API](#36-코디-추천-api)
   - [3.7 쇼핑 검색 API](#37-쇼핑-검색-api)
+  - [3.8 S3 Presigned URL 발급 API (내부 통신용)](#38-S3-Presigned-URL-발급-api)
+
 - [4. 통신 방식 비교 및 프로젝트 적용](#4-통신-방식-비교-및-프로젝트-적용)
   - [4.6 Polling 방식 선정 이유](#46-polling-방식-선정-이유)
 - [5. 시스템 내 AI 서버의 위치와 역할](#5-시스템-내-ai-서버의-위치와-역할)
 - [6. AI API 설계 시 고려 사항](#6-ai-api-설계-시-고려-사항)
-- [7. V2 아키텍처 진화 (Kafka 메시지 큐 도입)](#7-V2-Kafka-메시지-큐-도입)
-  - [7.1 Kafka 도입 배경](#71-Kafka-도입-배경)
-  - [7.2 V1 분석/추천 처리 구조의 변화 (Topic 규격)](#72-V1-분석-및-추천-처리-구조의-변화)
 
 ---
 
@@ -33,9 +32,9 @@
 
 AI 모델은 다음을 수행합니다.
 - 업로드 이미지가 패션 아이템인지 검증(어뷰징 체크)
-- 중복 이미지 및 유사 아이템 감지(해시 + 벡터 유사도)
+- 중복 이미지 및 유사 아이템 감지(벡터 유사도)
 - NSFW 및 품질 불량 이미지 필터링
-- 배경 제거 후 카테고리/색상/소재/스타일 자동 분석
+- 세그멘테이션 후 카테고리/색상/소재/스타일 자동 분석
 - 분석 결과를 BE로 전달 → 사용자가 수정 가능한 UI 제공(FE)
 - 장시간 처리 작업은 비동기(Polling)로 처리하여 사용자 경험을 방해하지 않음
 
@@ -103,12 +102,13 @@ AI 모델 동작:
 | 분류 | Method | Endpoint | 설명 | 처리 방식 |
 |------|:------:|----------|------|:---------:|
 | 이미지 검증 | POST | `/ai/v1/closet/validate` | 이미지 어뷰징 체크 | 동기 |
-| 이미지 분석 | POST | `/ai/v1/closet/analyze` | 배경 제거 + AI 분석 시작 | 비동기 |
+| 이미지 분석 | POST | `/ai/v1/closet/analyze` | 세그멘테이션 + AI 분석 시작 | 비동기 |
 | 분석 상태 조회 | GET | `/ai/v1/closet/batches/{batchId}` | 진행률 및 결과 조회 | Polling |
 | 임베딩 저장 | POST | `/ai/v1/closet/embedding` | 벡터 생성 및 Qdrant 저장 | 동기 |
 | 아이템 삭제 | DELETE | `/ai/v1/closet/{clothesId}` | Qdrant 벡터 삭제 | 동기 |
 | 코디 추천 | POST | `/ai/v1/closet/outfit` | 내 옷장 기반 코디 추천 | 동기 |
 | 쇼핑 검색 | POST | `/ai/v2/shop/outfit` | 상품 기반 코디 추천 | 동기 |
+| URL 발급 | POST | `/api/internal/presigned-url` | 백엔드 내부 S3 업로드 URL 발급 | 동기 |
 
 ---
 
@@ -918,6 +918,63 @@ result_message | string \| null | 코디 구성 시 제약사항 안내 메시�
 
 ---
 
+### 3.8 S3 Presigned URL 발급 API (내부 통신용)
+
+이 API는 V2 개발 과정 중 새롭게 추가됐습니다. 카프카 메시지 큐로 전환하면서 기존 API Request body에 S3 Presign### 3.7 쇼핑 검색 API
+ed url을 포함해서 통신하던 방식 대신, AI 서버가 Spring Backend에 1회용 업로드용 서명된 Presigned URL 발급을 요청하기 위한 백엔드 전용 API 입니다.
+
+
+#### 개요
+| 항목 | 내용 |
+|------|------|
+| Request to | Spring Backend Server |
+| Endpoint | `/api/internal/presigned-url` |
+| Method | `POST` |
+| 설명 | AI가 세그멘테이션, 상품화한 전처리 이미지들을 S3에 즉시 업로드하기 위해, 업로드 권한이 부여된 서명된 URL을 N개 일괄 요청합니다. |
+| 처리 방식 | 동기 HTTP 요청 (AI Service -> Spring Backend) |
+
+### Request (from AI to Spring BE)
+```json
+{
+    "userId": 123,
+    "purpose": "CLOTHES",
+    "files": [
+        {
+            "name": "item_0.png",
+            "type": "image/png"
+        },
+        {
+            "name": "item_1.png",
+            "type": "image/png"
+        }
+    ]
+}
+```
+
+### Response (from Spring BE to AI)
+```json
+{
+  "success": true,
+  "data": [
+    {
+      "fileId": 100,
+      "objectKey": "segmentation/123/uuid1.jpg",
+      "presignedUrl": "https://s3.example.com/segmentation/...",
+      "presignedGetUrl": "https://s3.example.com/segmentation/get/..."
+    },
+    {
+      "fileId": 101,
+      "objectKey": "segmentation/123/uuid2.jpg",
+      "presignedUrl": "https://s3.example.com/segmentation/...",
+      "presignedGetUrl": "https://s3.example.com/segmentation/get/..."
+    }
+  ]
+}
+```
+
+
+---
+
 ## 4. 통신 방식 비교 및 프로젝트 적용
 ### 4.1 개요
 
@@ -1046,13 +1103,19 @@ sequenceDiagram
 
 ---
 
-### 4.6 Polling 방식 선정 이유
+### 4.6 Polling 방식 선정 이유 및 한계점 (V2 전환의 계기)
 
 본 기능은 비동기 작업의 처리 상태를 사용자에게 전달하는 것이 목적이며, 초단위 이하의 실시간성이 필수 요구사항은 아니었습니다. 사용자는 작업 완료 여부를 확인하는 수준의 응답을 기대하므로, 일정 주기의 상태 확인으로도 충분한 사용자 경험을 제공할 수 있다고 판단했습니다.
 
 Polling 방식은 구현이 단순하고 안정적이며, 별도의 수신 엔드포인트를 운영하지 않아도 되기 때문에 초기 개발 단계에서 보안 및 운영 리스크를 최소화할 수 있습니다. Callback/Webhook 방식은 인증/재시도/중복 처리 등 추가 설계가 필요해 초기 구현 복잡도가 상대적으로 높다고 판단했습니다.
 
 단, 고정 주기 Polling은 서버 부하로 이어질 수 있으므로 변화가 없을 경우 폴링 간격을 늘리는 백오프와 화면 활성 상태에서만 폴링하는 정책을 적용하여 불필요한 요청을 줄입니다. 향후 트래픽 증가나 실시간 요구가 높아질 경우, 상태 조회 API를 기반으로 SSE 또는 Callback 방식으로 확장할 수 있도록 설계했습니다.
+
+그러나 프로젝트 고도화 단계에서 진행한 부하테스트(k6, VU 400) 결과 한계를 확인했습니다.
+ - 트래픽의 89%가 낭비 : 정상적인 분석 요청 대비 나머지 89%가 의미없는 상태 확인(Polling) 트래픽으로 밝혀졌습니다.
+ - 연쇄적 자원 고갈 : 이러한 폴링 부하는 단순 네트워크 낭비에 그치지 않고, Backend(Spring)dhk AI Server(FastAPI) 양측의 이벤트 루프와 커넥션 풀을 순식간에 고갈 시키는 주원 으로 작용했습니다. 
+
+이에 따라 V2 아키텍처에서는 HTTP Polling 방식을 폐기하고, AI 서버는 Kafka 기반 비동기 메시지 큐로 전환 했습니다.
 
 ---
 
@@ -1062,7 +1125,7 @@ Polling 방식은 구현이 단순하고 안정적이며, 별도의 수신 엔�
 | 역할 | 설명 | 관련 API |
 |------|------|----------|
 | 이미지 품질 게이트 | 부적절한 이미지 필터링 | `/ai/v1/closet/validate` |
-| 이미지 프로세싱 | 배경 제거, 분석, 캡셔닝 | `/ai/v1/closet/analyze`, `/ai/v1/closet/tasks/{taskId}` |
+| 이미지 프로세싱 | 세그멘테이션, 분석, 캡셔닝 | `/ai/v1/closet/analyze`, `/ai/v1/closet/tasks/{taskId}` |
 | 벡터 관리 | 임베딩 생성, Qdrant CRUD | `/ai/v1/closet/embedding`, `DELETE /ai/v1/closet/{itemId}` |
 | 지능형 검색 | 자연어 → 벡터 검색 | `/ai/v1/closet/outfit`, `/ai/v2/shop/outfit` |
 | 코디 추론 | LLM 기반 코디 조합/평가 | `/ai/v1/closet/outfit`, `/ai/v2/shop/outfit` |
@@ -1087,3 +1150,9 @@ Polling 방식은 구현이 단순하고 안정적이며, 별도의 수신 엔�
 | 동시 요청 처리 | GPU 리소스 제한 | 큐 기반 처리(분석), 워커 수/배치 전략 조정 |
 | 콜드스타트 | 서버리스 GPU 콜드스타트 10~30초 가능 | 모델 preload/warm-up(후순위) |
 | API 표준화 | 입력 경량화/응답 포맷 일관성 | 공통 에러 포맷 정의, 엔드포인트 역할 분리 |
+
+---
+
+
+
+<br class="Apple-interchange-newline">
