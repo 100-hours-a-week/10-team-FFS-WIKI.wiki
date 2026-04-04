@@ -1,149 +1,68 @@
 # KlosetLab Backend Wiki
 ### [서비스 바로가기](https://klosetlab.site/)
-[Backend Repository](여기에_백엔드_레포_URL_삽입)
+### [Backend Repository](https://github.com/100-hours-a-week/10-team-FFS-BE)
 
 <br />
 
-## 목차
-> - [개발 일정](#개발-일정)
-> - [컨벤션 룰](#컨벤션-룰)
-> - [트러블 슈팅](#트러블-슈팅)
-> - [ERD](#ERD)
-> - [API](#API)
-> - [배포 환경 및 CI/CD 파이프라인](#배포-환경-및-CI/CD-파이프라인)
-> - [코드 품질 관리 도구](#코드-품질-관리-도구)
+## 📌 목차
+> - [🏗️ 설계](#️-설계)
+> - [🔧 트러블슈팅 기록](#-트러블슈팅-기록)
+> - [📈 부하테스트](#-부하테스트)
+> - [📅 개발 일정](#-개발-일정)
+> - [👥 팀원 및 담당/개발 파트](#-팀원-및-담당개발-파트)
 
 <br />
 
-## 개발 일정
-| 기간 | 주요 작업 |
-|------|-------------|
-| MM/DD ~ | 작업 내용 작성 |
+## 🏗️ 설계
+시스템의 전반적인 구조와 상세 설계 문서입니다.
+
+1. [하위 항목 1: 요구사항 정의 및 기능 명세](링크)
+2. [하위 항목 2: 시스템 아키텍처 및 인프라 구성](링크)
+3. [하위 항목 3: 데이터베이스 설계 (ERD)](링크)
+4. [하위 항목 4: API 설계 및 규격서](링크)
+5. [하위 항목 5: CI/CD 파이프라인 및 배포 전략](링크)
+6. [하위 항목 6: 코드 컨벤션 및 품질 관리 가이드](링크)
 
 <br />
 
-## 컨벤션 룰
+## 🔧 트러블슈팅 기록
+프로젝트 진행 중 발생한 기술적 문제와 해결 과정을 기록합니다.
 
-### 1. 코드 스타일 가이드
-> 예시 <br>
-1. EditorConfig 설정
-
-설정 항목 | 값 | 설명
--- | -- | --
-charset | utf-8 | 
-end_of_line | lf | 
-indent_style | space | 
-insert_final_newline | true | 
-trim_trailing_whitespace | true | 
-max_line_length | 120 | 
-
-### 2. CheckStyle 설정
-> 예시 <br>
-
-항목 | 규칙
--- | --
-클래스명 | 
-변수명 및 메서드명 | 
-상수명 | 
-패키지명 | 
-탭 사용 | 
-줄 바꿈 | 
-최대 라인 길이 | 
-제어문 블록 {} | 
-연산자 배치 | 
-import 순서 | 
-주석 스타일 | 
-
-### 3. 커밋 메시지 컨벤션
-> 예시 
-<br>
-
-** 커밋 메시지는 type: message 형식을 따르며, 아래의 규칙을 따릅니다. **  
-
-**제목 규칙**
-
-- 제목은 다음 대소문자 스타일 중 하나를 따라야 합니다:
-    - sentence-case
-    - start-case
-    - pascal-case
-    - upper-case
-    - lower-case
-- 제목 끝에 마침표(.)를 사용하지 않습니다.
-- 제목은 최소 5자 이상이어야 합니다.
-- 전체 헤더는 72자를 초과하지 않아야 합니다.
-
-타입 | 설명
--- | --
-build | 
-chore | 
-content | 
-docs | 
-feat | 
-fix | 
-refactor | 
-style | 
-test | 
-deploy | 
-
-#### 커밋 메시지 형식
-<pre><code>type: 제목 (#이슈번호)
-
-본문 (선택 사항)
-
-</code></pre>
-
-예시
-<pre><code>feat: 기능 요약 (#이슈번호)
-
-기능에 대한 간단한 설명 추가
-
-</code></pre>
-
-### 4. 추가 규칙
-> 예시 <br>
-<ul>
-<li>PR 제목은 커밋 메시지와 동일한 형식을 유지합니다.</li>
-<li>한 번의 PR은 하나의 목적을 가져야 합니다.</li>
-<li>코드 리뷰를 거친 후 병합을 수행합니다.</li>
-</ul>
-<p>이 컨벤션을 준수하여 팀의 코드 품질을 유지하고 원활한 협업을 진행합시다!</p>
-<!-- notionvc: template-id-placeholder -->
+- [제목 1: 이슈 내용 요약](링크)
+- [제목 2: 이슈 내용 요약](링크)
 
 <br />
 
-## 트러블 슈팅
-- [1. 트러블 슈팅 제목](링크)
+## 📈 부하테스트
+서비스 안정성 및 성능 검증 결과입니다.
+
+1. [하위 항목 1: 테스트 환경 및 시나리오](링크)
+2. [하위 항목 2: 테스트 결과 분석 및 성능 최적화 리포트](링크)
 
 <br />
 
-## ERD
-> ERD CLOUD 링크 : https://www.erdcloud.com/d/W7FTPYK3Y85ckBu5A <br>
-> 테이블 정의서 링크 : https://www.notion.so/2e1e5eff95288065858ffcc2b1da3014?source=copy_link <br>
-> 테이블 설계 주요 고려사항 정리 링크 : https://www.notion.so/2dde5eff952880ec924cceb6fad86415?v=2dde5eff9528808e9ad1000cef34215e
-<img width="5270" height="550" alt="KTB_10_옷장관리 (4)" src="https://github.com/user-attachments/assets/c2701784-f975-431e-ba71-3c2677e81f07" />
-<br><br>
+## 📅 개발 일정
+프로젝트 마일스톤 및 상세 기능별 구현 일정입니다.
+
+### 🗓️ Sprint Overview
+- **Sprint 1:** MM/DD ~ MM/DD (기본 아키텍처 및 인증 체계 구축)
+- **Sprint 2:** MM/DD ~ MM/DD (핵심 API 비즈니스 로직 구현)
+- **Sprint 3:** MM/DD ~ MM/DD (성능 최적화 및 최종 배포)
+
+### 📝 상세 기능 개발 일정
+| 기간 | 구분 | 주요 개발 항목 | 진행 상태 |
+|------|------|-------------|---------|
+| MM/DD ~ | API | 항목 작성 | 진행중/완료 |
+| MM/DD ~ | Infra | 항목 작성 | 대기 |
 
 <br />
 
-## API
-1. [API 인증 흐름](API 인증 흐름 링크)
-2. [API 응답 규격](응답 규격 링크)
-3. [에러 메세지 목록](에러 목록 링크)
+## 👥 팀원 및 담당/개발 파트
+KlosetLab 프로젝트를 함께 만들어가는 팀원입니다.
+
+| 이름 | 역할 | 담당 파트 | Github |
+|------|------|-----------|--------|
+| Ray | Backend | (예) 사용자 인증, 마이페이지 API 구현 | [@epdlrnldudnj](https://github.com/epdlrnldudnj) |
+| Robin | Backend | (예) 상품 조회 로직, 결제 시스템 연동 | [@dragonwaterr](https://github.com/dragonwaterr) |
 
 <br />
-
-## 배포 환경 및 CI/CD 파이프라인
-> 관련 구성 및 파이프라인 설명 작성
-
-<br />
-
-## 코드 품질 관리 도구
-> 예시 <br>
-
-| 도구 | 역할 | 목적 |
-|------|-------------|-------------|
-| .editorconfig |  |  |
-| Checkstyle |  |  |
-| JaCoCo |  |  |
-| Java Test Fixtures |  |  |
-| SonarQube |  |  |
